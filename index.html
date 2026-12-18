@@ -84,6 +84,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
 .vbtn{font:inherit;font-weight:600;padding:9px 12px;border-radius:12px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;margin-top:6px}.vbtn.sel{background:var(--ink);color:var(--pill)}
 .rtab{width:100%;border-collapse:collapse;margin:6px 0}.rtab td{padding:3px 6px;border-bottom:1px solid #8884}.rtab td:last-child{text-align:right;font-weight:700}
 #mp.wide{width:min(760px,100%)}.lcols{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;align-items:start}.lbar{position:sticky;bottom:-22px;background:var(--pill);padding:10px 0 2px;display:flex;gap:10px;margin-top:6px}.lbar button{flex:1;margin:0}@media (max-width:700px){.lcols{grid-template-columns:1fr}#mp.wide{width:100%}}
+.ldrow{display:flex;align-items:center;gap:8px;margin:4px 0 10px}.ldrow b{margin-right:4px}.ldb{width:40px;height:36px;border-radius:10px;border:2px solid var(--ink);background:transparent;color:var(--ink);font:inherit;font-size:18px;cursor:pointer}.ldb.sel{background:var(--ink);color:var(--pill)}#ovl .ldrow b{color:inherit}
 </style>
 </head>
 <body class="menu">
@@ -518,7 +519,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}
   function lookFix(){if(look.head[0]===3&&look.clothes[0]!==3)look.head[0]=0;}
   function applyLook(){lookFix();calcStats();rebuildChar();}
-  function save(){try{var l=look,sbs=sbSlots;if(LB){l=Object.assign({},look,{eq:LB.eq,mods:LB.mods});sbs=LB.sb;}localStorage.setItem("sbb",JSON.stringify({look:l,sb:sbs,name:myName}));}catch(e){}}
+  function save(){try{var l=look,sbs=sbSlots;if(LB){l=Object.assign({},look,{eq:LB.eq,mods:LB.mods});sbs=LB.sb;}localStorage.setItem("sbb",JSON.stringify({look:l,sb:sbs,name:myName}));}catch(e){}if(typeof ldsKeep==="function"&&LDS)ldsKeep();}
   try{var sv=JSON.parse(localStorage.getItem("sbb")||"null");if(sv&&sv.look){
     var OLDC={head:[2,0,5,8],gloves:[2,0,5,8],shoes:[8,0,1,2],clothes:[1,5,3,6]};
     WEAR.forEach(function(k){var v=sv.look[k];
@@ -561,7 +562,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function render(){
     mp.textContent="";mp.classList.remove("wide");plEl=null;msgEl=null;ruEl=null;cfgEl=null;custEl.classList.add("off");
     if(mode==="title"){
-      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-l (Santa gifts)",mp);
+      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-m (loadouts)",mp);
       btn("Create game",createGame,1);btn("Join game",function(){go("join");});btn("Customise character",function(){go("custom");});
     }else if(mode==="join"){
       h("h1","","Join a game",mp);h("p","sub","Enter the 4 digit lobby code.",mp);
@@ -599,6 +600,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
         t.addEventListener("click",function(){selectSlot(k);render();});
       });
       h("h1","","Customise",mp);
+      ldsRow(mp,function(){render();});
       var nm2=h("input","txt nm",undefined,mp);nm2.value=myName;nm2.maxLength=14;nm2.setAttribute("aria-label","Name");
       nm2.addEventListener("input",function(){myName=nm2.value.trim().slice(0,14)||"Brawler";save();});
       var cur=focusKey,lab=SLOTS.filter(function(s){return s[0]===cur;})[0][1];
@@ -1192,7 +1194,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   // index: 0 none, 1 snow shovel, 2 leaf blower, 3 potato cannon, 4 snow blower (pushed)
   var EQS=[{n:"None",slow:0,form:0,note:""},
     {n:"Snow shovel",slow:0.25,form:0.9,note:"Flings a big snow block far but slow. 50 damage on a direct hit, 34 in the big splash."},
-    {n:"Leaf blower",slow:0.25,form:0,note:"Hold to blow a 20 degree cone up to 7 m: gusts roll out at medium speed, 17 damage every 0.2 s at any distance. Overheats after 2 s and restarts over 3 s."},
+    {n:"Leaf blower",slow:0.3,form:0,note:"Hold to blow a 20 degree cone up to 7 m: gusts roll out at medium speed, 17 damage every 0.2 s at any distance. Overheats after 2 s and restarts over 3 s."},
     {n:"Potato cannon",slow:0.35,form:1.5,note:"Hold to fill with gas for 0.5 s, it fires the moment it is full. Let go early and the charge starts over. 90 damage, flies 20 m."},
     {n:"Snow blower",slow:0.45,form:0,note:"Push it around. Sprays a 15 degree cone up to 10.5 m while moving, 13 damage every 0.2 s at any range. The chute follows the mouse."},
     {n:"Ice box",slow:0.1,form:0,note:"A beach cool box slung over your shoulder: room for one more spare snowball. You keep throwing snowballs as normal."}];
@@ -1211,7 +1213,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     [{n:"None"},{n:"Split shovel head",note:"Separators on the blade: flings 3 smaller blocks in a tight cluster. 25 damage each on a direct hit, 17 splash in a 60% smaller area."},
       {n:"Short handle",note:"The block flies faster, but loading takes longer."}],
     [{n:"None"},{n:"Tennis ball tube",slow:0.35,note:"Press E to load up to 5 small snowballs into the tube; holding click fires one every 0.3 s. No blowing. Moves 35% slower."},
-      {n:"Ice tray",slow:0.35,note:"Overheats after 4 s instead of 2. Moves 35% slower."},{n:"Stripped parts",slow:0.15,note:"Overheats after 1 s, but only moves 15% slower."}],
+      {n:"Ice tray",slow:0.35,note:"Overheats after 4 s instead of 2. Moves 35% slower."},{n:"Stripped parts",slow:0.2,note:"Overheats after 1 s, but only moves 20% slower."}],
     [{n:"None"},{n:"Potato slicer",note:"A grid on the muzzle: fires a fast 10 degree powder cone up to 12 m (lands where you aim) instead of a ball. 75 damage."},
       {n:"Bigger tank",note:"Charges for 1 s, but the ball is almost instant."}],
     [{n:"None"},{n:"Flapped intake",note:"A flapped drum instead of the auger: fires big snow chunks (Big ball hits) every 0.3 s while moving, instead of a stream."},
@@ -3157,6 +3159,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     ovlEl.textContent="";ovlEl.classList.remove("off","back");ovlEl.classList.add("lo");
     var c=h("div","card",undefined,ovlEl),lad=MS&&MS.mode===2;
     h("h2","","Change your loadout",c);
+    if(!lad)ldsRow(c,function(){ovlK="";loFill();});
     h("p","msg",lad?"Ladder gear comes from your rung. You can still change what you wear.":"Pick what you respawn with. A new equipment or snowball choice replaces your old one.",c);
     LOROWS.forEach(function(r){
       var k=r[0];if(lad&&(k==="eq"||k==="mod"||k.slice(0,2)==="sb"))return;
@@ -3489,6 +3492,35 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     for(var k in sView){scene.remove(sView[k].m);scene.remove(sView[k].sh);}for(k in gView)scene.remove(gView[k].m);
     sView={};gView={};gClaims=[];gGot={};crkBalls=[];crackerOn=false;for(k in BUF)BUF[k]=0;
     if(typeof MAPDEF!=="undefined"&&MAPDEF[curMap])VIS_RANGE=MAPDEF[curMap].vis;
+  }
+
+  // ======== 3 saved loadouts ========
+  // Each slot keeps clothes, equipment (+ modification) and both snowball types. Whatever you change in the customise
+  // screen or the respawn panel is saved into the slot you have picked.
+  var LDS={a:0,l:[null,null,null]};
+  function ldsSnap(){return JSON.parse(JSON.stringify({look:{head:look.head,gloves:look.gloves,shoes:look.shoes,clothes:look.clothes,eq:look.eq,mods:look.mods},sb:sbSlots}));}
+  function ldsSave(){try{localStorage.setItem("sbbLoad",JSON.stringify(LDS));}catch(e){}}
+  function ldsApply(sv){
+    if(!sv||!sv.look)return;
+    WEAR.forEach(function(k){var v=sv.look[k];if(Array.isArray(v)){var a=+v[0],b=+v[1];if(a>=0&&a<ITEMS[k].length&&b>=0&&b<9)look[k]=[a,b];}});
+    var e=+sv.look.eq;if(e>=0&&e<6)look.eq=e;
+    if(Array.isArray(sv.look.mods))for(var mi=1;mi<6;mi++){var mv=+sv.look.mods[mi];if(mv>=0&&mv<MODS[mi].length)look.mods[mi]=mv;}
+    if(Array.isArray(sv.sb))[0,1].forEach(function(i){var v=+sv.sb[i];if(v>=0&&v<SNOW.length)sbSlots[i]=v;});
+    lookFix();
+  }
+  try{var ld0=JSON.parse(localStorage.getItem("sbbLoad")||"null");
+    if(ld0&&Array.isArray(ld0.l)&&ld0.l.length===3){LDS.a=ld0.a>=0&&ld0.a<3?ld0.a|0:0;LDS.l=ld0.l;}}catch(e){}
+  (function(){var cur=ldsSnap();for(var i=0;i<3;i++)if(!LDS.l[i]||!LDS.l[i].look)LDS.l[i]=JSON.parse(JSON.stringify(cur));LDS.l[LDS.a]=cur;ldsSave();})();
+  function ldsKeep(){if(typeof LB!=="undefined"&&LB)return;LDS.l[LDS.a]=ldsSnap();ldsSave();}   // not while ladder gear is on
+  function ldsUse(i){
+    if(i===LDS.a)return;ldsKeep();LDS.a=i;ldsApply(LDS.l[i]);ldsSave();
+    applyLook();showAmmo();save();if(rm&&inGame)rm.presence({look:me(isHost).look});
+  }
+  // a row of three buttons; used on the customise screen and in the respawn panel
+  function ldsRow(par,after){
+    var row=h("div","ldrow",undefined,par);h("b","","Loadout",row);
+    [0,1,2].forEach(function(i){var b=h("button","ldb"+(LDS.a===i?" sel":""),String(i+1),row);b.setAttribute("aria-label","Loadout "+(i+1));
+      b.addEventListener("click",function(){ldsUse(i);after();});});
   }
 
   function matchFrames(dt){blocksFrame(dt);tugVisual(dt);mhudFrame(dt);ovlFrame(dt);selfRingFrame();giftFrame(dt);}
