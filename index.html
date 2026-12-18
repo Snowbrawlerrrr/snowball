@@ -489,7 +489,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   var ST={hp:100,spd:1,form:1,cd:0.5,offAdd:0,noOff:false,fov:0,quiet:false};
   // balancing rules to try out: the host ticks them in the lobby, everyone in the lobby plays with them
   var RULES=[["intr","Snowball hits interrupt equipment"],["form","Snowballs form 25% faster"],["fast","10% faster without equipment"],
-    ["load","Spawn with snowballs ready"],["chill","Snowball hits slow by 25% for 0.6 s"],["spd","Thrown snowballs fly 20% faster"],["bld","Snow blocks: press B to build one (max 3, 4 hits each)"]];
+    ["load","Start with snowballs: full hands at every spawn"],["chill","Snowball hits slow by 25% for 0.6 s"],["spd","Thrown snowballs fly 20% faster"],["bld","Snow blocks: press B to build one (max 3, 4 hits each)"]];
   var RU={},ruEl=null,chillT=0,jamT=0;RULES.forEach(function(r){RU[r[0]]=0;});
   try{var ruS=JSON.parse(localStorage.getItem("sbbRules")||"null");if(ruS&&typeof ruS==="object")RULES.forEach(function(r){RU[r[0]]=ruS[r[0]]?1:0;});}catch(e){}
   function ruBits(){var n=0;RULES.forEach(function(r,i){if(RU[r[0]])n|=1<<i;});return n;}
