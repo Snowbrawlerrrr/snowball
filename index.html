@@ -2592,7 +2592,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     if(!LB)LB={eq:look.eq,mods:look.mods.slice(),sb:sbSlots.slice()};
     look.eq=L.eq;look.mods=[0,0,0,0,0,0];sbSlots[0]=L.sb;sbSlots[1]=L.s2;
     hand=null;off=[];lastKey="";eqStart();
-    if(!eqActive()){hand=L.sb;while(off.length+1<=offCap(off.concat([L.sb]))&&off.length<6)off.push(L.sb);setHeld(L.sb);}
+    if(RU.load&&!eqActive()){hand=L.sb;while(off.length+1<=offCap(off.concat([L.sb]))&&off.length<6)off.push(L.sb);setHeld(L.sb);}
     showAmmo();if(rm)rm.presence({look:me(isHost).look});
     if(MS)toast("Rung "+Math.min(r+1,LADDER.length)+"/"+LADDER.length+": "+L.n);
   }
@@ -2721,7 +2721,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   }
   function botRung(b){
     var r=Math.min(b.k,LADDER.length-1),L=LADDER[r];b.rg=r;
-    b.sbs=[L.sb,L.s2];b.eq=L.eq;b.l[8]=L.sb;b.l[9]=L.s2;b.l[10]=L.eq;b.l[11]=0;botStats(b);botGear(b,true);
+    b.sbs=[L.sb,L.s2];b.eq=L.eq;b.l[8]=L.sb;b.l[9]=L.s2;b.l[10]=L.eq;b.l[11]=0;botStats(b);botGear(b,!!RU.load);
   }
   function botsInit(n,df){
     BOTS=[];botBalls=[];botOut=[];botHitSeen={};
@@ -3050,7 +3050,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function loShow(){ovlK="lo";loFill();}
   function applyRespawnLoadout(){
     calcStats();
-    if(loadSig()!==lastSig){hand=null;off=[];lastKey="";eqStart();}   // changed gear: the old equipment and balls are gone
+    hand=null;off=[];lastKey="";eqStart();   // every respawn starts empty-handed; the "Start with snowballs" rule refills right after (spawnLoad)
     while(off.length>offCap(off))off.pop();
     showAmmo();lastSig=loadSig();
   }
