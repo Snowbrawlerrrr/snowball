@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Snowball Brawl</title>
 <meta name="claude:search" content="A 3D toon-shaded snowball brawler on a snowy map with trees, rocks and hills. Players pack seven kinds of snowballs or use a snow shovel, leaf blower, potato cannon or pushable snow blower, while a vision cone hides what is behind cover. Friends join online with a 4 digit lobby code and play with health, knockouts and respawns. Tilted top-down camera like Brawl Stars, chunky outlined characters, customise screen with 3D item tiles.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
 <style>
@@ -561,7 +561,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function render(){
     mp.textContent="";mp.classList.remove("wide");plEl=null;msgEl=null;ruEl=null;cfgEl=null;custEl.classList.add("off");
     if(mode==="title"){
-      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-f (phone controls)",mp);
+      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-g (phone controls)",mp);
       btn("Create game",createGame,1);btn("Join game",function(){go("join");});btn("Customise character",function(){go("custom");});
     }else if(mode==="join"){
       h("h1","","Join a game",mp);h("p","sub","Enter the 4 digit lobby code.",mp);
@@ -3220,7 +3220,15 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
       "body.tcui #codehud{font-size:12px;line-height:1.25;top:8px;right:10px;max-width:30%}"+
       "body.tcui #mhud{font-size:14px;top:6px}body.tcui #toast{top:auto;bottom:150px;left:50%;transform:translateX(-50%);align-items:center}"+
       "body.tcui #toast div{font-size:14px}body.tcui #big{font-size:24px}";
+    css.textContent+="html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}canvas{touch-action:none}";
     document.head.appendChild(css);
+    // no zooming by double tap or pinch (Safari ignores the viewport setting, so block the gestures too)
+    var lastEnd=0;
+    document.addEventListener("touchend",function(e){var now=Date.now(),t=e.target;
+      if(now-lastEnd<350&&!(t&&t.closest&&t.closest("input,select,textarea,button,a,label,.tile,[role=button]")))e.preventDefault();lastEnd=now;},{passive:false});
+    document.addEventListener("dblclick",function(e){e.preventDefault();},{passive:false});
+    ["gesturestart","gesturechange"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault();},{passive:false});});
+    document.addEventListener("touchmove",function(e){if(e.touches&&e.touches.length>1)e.preventDefault();},{passive:false});
     var root=document.createElement("div");root.id="tc";
     root.innerHTML='<div class="tstk idle" id="tmv"><i></i></div><div class="tstk aim idle" id="tam"><i></i></div>'+
       '<button class="tbtn" id="tp1" aria-label="Pack slot 1"><span class="sbd"><b>1</b></span></button>'+
