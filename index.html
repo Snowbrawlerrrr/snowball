@@ -561,7 +561,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function render(){
     mp.textContent="";mp.classList.remove("wide");plEl=null;msgEl=null;ruEl=null;cfgEl=null;custEl.classList.add("off");
     if(mode==="title"){
-      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-j (Santa gifts)",mp);
+      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-k (Santa gifts)",mp);
       btn("Create game",createGame,1);btn("Join game",function(){go("join");});btn("Customise character",function(){go("custom");});
     }else if(mode==="join"){
       h("h1","","Join a game",mp);h("p","sub","Enter the 4 digit lobby code.",mp);
@@ -1212,7 +1212,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
       {n:"Short handle",note:"The block flies faster, but loading takes longer."}],
     [{n:"None"},{n:"Tennis ball tube",slow:0.35,note:"Press E to load up to 5 small snowballs into the tube; holding click fires one every 0.3 s. No blowing. Moves 35% slower."},
       {n:"Ice tray",slow:0.35,note:"Overheats after 4 s instead of 2. Moves 35% slower."},{n:"Stripped parts",slow:0.15,note:"Overheats after 1 s, but only moves 15% slower."}],
-    [{n:"None"},{n:"Potato slicer",note:"A grid on the muzzle: fires a fast 15 degree powder cone as far as you can see (lands where you aim) instead of a ball. 75 damage."},
+    [{n:"None"},{n:"Potato slicer",note:"A grid on the muzzle: fires a fast 10 degree powder cone as far as you can see (lands where you aim) instead of a ball. 75 damage."},
       {n:"Bigger tank",note:"Charges for 1 s, but the ball is almost instant."}],
     [{n:"None"},{n:"Flapped intake",note:"A flapped drum instead of the auger: fires big snow chunks (Big ball hits) every 0.3 s while moving, instead of a stream."},
       {n:"Korn",note:"A schnapps bottle in the engine. Click for a 1.5 s flame boost at 110% speed, then it stalls for 0.5 s. No snow during either. 5 s cooldown."},
@@ -1800,7 +1800,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     eqLoaded=false;kick=1;cd=0.4;var a=aimDir(),L=THROW_L,v=eqMd===2?120:42;
     var p=eqM?wpos(eqM.userData.muz).clone():new T.Vector3(P.x,1.1,P.z);
     if(eqMd===1){   // potato slicer: a fast, narrow powder cone that lands where you aim
-      powderBurst(a.x,a.z,p.x,p.z,a.d,{half:7.5*Math.PI/180,v:32,dmg:75,own:true,max:VIS_RANGE});
+      powderBurst(a.x,a.z,p.x,p.z,a.d,{half:5*Math.PI/180,v:32,dmg:75,own:true,max:VIS_RANGE});
     }else{
       shoot(p.x,p.y,p.z,P.x+a.x*L,P.z+a.z*L,v,flatG(p.y,Math.hypot(a.x*L+P.x-p.x,a.z*L+P.z-p.z)/v),snowMesh(0.09,0.025,null,0xdcecff),cannonHit,0,0.25);balls[balls.length-1].kd="c";
       netShot({k:"c",ox:p.x,oy:p.y,oz:p.z,tx:P.x+a.x*L,tz:P.z+a.z*L,v:v});
@@ -2486,7 +2486,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     }else if(s.k==="c"){
       var cv2=n2(s.v,42,20,150);pushBall(snowMesh(0.09,0.025,null,0xdcecff),ox,oy,oz,tx,tz,cv2,flatG(oy,Math.max(0.12,Math.hypot(tx-ox,tz-oz)/cv2)),{from:from,kd:"c",hit:cannonHit,shs:0.25});bang();
     }else if(s.k==="p"){
-      var ux=n2(s.ux,0,-1,1),uz=n2(s.uz,1,-1,1);powderBurst(ux,uz,ox,oz,s.n?n2(s.L,12,2,20):n2(s.L,SB_R,2,SB_R),s.n?{half:7.5*Math.PI/180,v:32,max:20}:{});if(vis)whoosh();
+      var ux=n2(s.ux,0,-1,1),uz=n2(s.uz,1,-1,1);powderBurst(ux,uz,ox,oz,s.n?n2(s.L,12,2,20):n2(s.L,SB_R,2,SB_R),s.n?{half:5*Math.PI/180,v:32,max:20}:{});if(vis)whoosh();
     }
   }
 
