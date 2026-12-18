@@ -561,7 +561,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function render(){
     mp.textContent="";mp.classList.remove("wide");plEl=null;msgEl=null;ruEl=null;cfgEl=null;custEl.classList.add("off");
     if(mode==="title"){
-      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-d (empty hands unless the test rule is on)",mp);
+      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-e (lighter network traffic)",mp);
       btn("Create game",createGame,1);btn("Join game",function(){go("join");});btn("Customise character",function(){go("custom");});
     }else if(mode==="join"){
       h("h1","","Join a game",mp);h("p","sub","Enter the 4 digit lobby code.",mp);
@@ -643,38 +643,128 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   // ---- Direct player-to-player lobbies (WebRTC through PeerJS). No server of your own, no tunnel, no firewall setup. ----
   // The host's browser is the hub. The 4-digit code is the host's PeerJS id ("snowballbrawl-1234"). The public PeerJS
   // matchmaking server only introduces the browsers to each other; the game data then flows directly (or through a
-  // PeerJS relay when a strict router blocks direct connections). Same calls as Claude's room: presence(), peers(), onPeers(), leave().
+  // relay when a strict router blocks direct connections). Same calls as Claude's room: presence(), peers(), onPeers(), leave().
+  //
+  // Traffic, kept small on purpose:
+  //  - one unordered data channel per player (no waiting for a lost packet before newer ones can be used)
+  //  - "slow" presence keys (name, look, score, match state...) are only sent when they change, with a version per key,
+  //    so a late or repeated message can never overwrite newer data
+  //  - "fast" keys (positions, bots) go out as one small message per tick with a sequence number; older ones are ignored,
+  //    and when a connection is backed up a tick is skipped instead of queued (no growing delay)
   function p2pRoom(code,asHost){
     return new Promise(function(resolve){
-      var hubId="snowballbrawl-"+code,peer=null,me=null,pres={},others={},snap=[],hs=[],clients={},hubConn=null,
-          left=false,settled=false,flushT=null,isHub=!!asHost,api=null,to=null,MAXC=12;
+      var FAST={g:1,bt:1,mt:1},FASTCAP=16384,MAXMSG=65536;
+      var hubId="snowballbrawl-"+code,peer=null,me=null,pres={},ver={},lastStr={},dirtyS={},fastDirty=false,fseq=0,
+          others={},gone={},snap=[],snapDirty=true,rbT=null,hs=[],clients={},hubConn=null,
+          left=false,settled=false,flushT=null,isHub=!!asHost,api=null,to=null,MAXC=12,rtt={},pingI=null,verT=null;
       function kill(){try{if(peer)peer.destroy();}catch(e){}}
-      function fin(v){if(settled)return;settled=true;clearTimeout(to);resolve(v);}
+      function fin(v){if(settled)return;settled=true;clearTimeout(to);clearTimeout(verT);if(v&&typeof v==="object")pingI=setInterval(pingAll,2000);resolve(v);}
+      // round-trip time to the host (or, for the host, to the slowest player), shown in the game
+      function pingAll(){var m=JSON.stringify({t:"pi",c:Math.round(performance.now())});if(isHub){for(var k in clients)put(clients[k],m,false);}else put(hubConn,m,false);}
+      function pong(id,c){if(typeof c==="number")rtt[id]={ms:performance.now()-c,at:Date.now()};}
       function fail(why){window.sbWhy=why;kill();fin(null);}
       to=setTimeout(function(){fail("Couldn\u2019t reach the matchmaking service. Check your internet connection and try again.");},15000);
-      function rebuild(){
-        snap=Object.freeze([{peer:me,presence:Object.assign({},pres),sameTab:true,isMe:true,kind:"viewer",guest:false,updatedAt:Date.now()}].concat(
-          Object.keys(others).map(function(k){return Object.freeze({peer:k,presence:others[k],sameTab:false,isMe:false,kind:"viewer",guest:false,updatedAt:Date.now()});})));
+      // ---- the peer list the game sees (rebuilt at most once per burst of messages)
+      function doRebuild(){
+        rbT=null;snapDirty=false;var now=Date.now();
+        snap=Object.freeze([{peer:me,presence:Object.assign({},pres),sameTab:true,isMe:true,kind:"viewer",guest:false,updatedAt:now}].concat(
+          Object.keys(others).map(function(k){return Object.freeze({peer:k,presence:others[k].pr,sameTab:false,isMe:false,kind:"viewer",guest:false,updatedAt:now});})));
         var ch={peers:snap};hs.forEach(function(h){try{h(ch);}catch(e){}});
       }
-      function put(c,m){try{if(c&&c.open&&(!c.dataChannel||c.dataChannel.bufferedAmount<262144))c.send(m);}catch(e){}}
-      function toAll(m,except){for(var k in clients)if(k!==except)put(clients[k],m);}
-      function flush(){flushT=null;if(left)return;
-        if(isHub)toAll({t:"p",peer:me,p:pres});else put(hubConn,{t:"p",p:pres});}
-      function onMsg(d){   // client side: messages from the hub
-        if(!d||typeof d!=="object")return;
-        if(d.t==="all"){others={};for(var k in d.p)if(k!==me)others[k]=Object.freeze(d.p[k]);}
-        else if(d.t==="p"&&d.peer!==me)others[d.peer]=Object.freeze(d.p||{});
-        else if(d.t==="left")delete others[d.peer];
-        else return;
+      function rebuild(){snapDirty=true;if(!rbT)rbT=setTimeout(doRebuild,0);}
+      // ---- sending
+      function put(c,m,fast){
+        try{if(!c||!c.open)return;var dc=c.dataChannel;if(fast&&dc&&dc.bufferedAmount>FASTCAP)return;c.send(m);}catch(e){}
+      }
+      function toAll(m,fast,except){for(var k in clients)if(k!==except)put(clients[k],m,fast);}
+      function flush(){
+        flushT=null;if(left)return;
+        if(!isHub&&!(hubConn&&hubConn.open))return;   // not connected yet: keep it all for when the connection opens
+        var ks=Object.keys(dirtyS);
+        if(ks.length){
+          var kv={};ks.forEach(function(x){kv[x]=[ver[x],x in pres?pres[x]:null];});dirtyS={};
+          var m=JSON.stringify(isHub?{t:"s",p:me,k:kv}:{t:"s",k:kv});
+          if(isHub)toAll(m,false);else put(hubConn,m,false);
+        }
+        if(fastDirty){
+          fastDirty=false;fseq++;var f={};for(var x in FAST)if(pres[x]!==undefined&&pres[x]!==null)f[x]=pres[x];
+          var m2=JSON.stringify(isHub?{t:"f",p:me,q:fseq,k:f}:{t:"f",q:fseq,k:f});
+          if(isHub)toAll(m2,true);else put(hubConn,m2,true);
+        }
+      }
+      // everything we know right now, for someone who just connected
+      function fullState(except){
+        var all={};
+        all[me]={v:Object.assign({},ver),q:fseq,pr:Object.assign({},pres)};
+        for(var k in others)if(k!==except)all[k]={v:Object.assign({},others[k].v),q:others[k].q,pr:Object.assign({},others[k].pr)};
+        return all;
+      }
+      // ---- receiving: merge by version (slow keys) or sequence (fast keys); returns what was accepted
+      function entry(id){return others[id]||(others[id]={pr:Object.freeze({}),v:{},q:0});}
+      function applySlow(id,kv,fromGuest){
+        if(gone[id]||id===me||!kv||typeof kv!=="object")return null;
+        var o=entry(id),nx=null,acc={};
+        for(var k in kv){
+          if(FAST[k])continue;
+          if(fromGuest&&(k==="host"||k==="started"||k==="ms"||k==="cfg"||k==="ru"||k==="bs"))continue;   // only the host can set these
+          var e=kv[k];if(!Array.isArray(e)||typeof e[0]!=="number")continue;
+          if(e[0]<=(o.v[k]||0))continue;
+          o.v[k]=e[0];if(!nx)nx=Object.assign({},o.pr);
+          if(e[1]===null||e[1]===undefined)delete nx[k];else nx[k]=e[1];
+          acc[k]=e;
+        }
+        if(!nx)return null;
+        o.pr=Object.freeze(nx);rebuild();return acc;
+      }
+      function applyFast(id,q,kv,fromGuest){
+        if(gone[id]||id===me||typeof q!=="number"||!kv||typeof kv!=="object")return false;
+        var o=entry(id);if(q<=o.q)return false;o.q=q;
+        var nx=Object.assign({},o.pr);
+        for(var k in FAST)delete nx[k];
+        for(k in kv)if(FAST[k]&&(!fromGuest||k==="g"))nx[k]=kv[k];
+        o.pr=Object.freeze(nx);rebuild();return true;
+      }
+      function applyAll(all){
+        if(!all||typeof all!=="object")return;
+        for(var id in all){var a=all[id];if(!a||typeof a!=="object"||id===me)continue;
+          var kv={};var pr=a.pr||{},v=a.v||{};for(var k in pr)if(!FAST[k]&&typeof v[k]==="number")kv[k]=[v[k],pr[k]];
+          applySlow(id,kv,false);
+          var fk={};for(k in FAST)if(pr[k]!==undefined)fk[k]=pr[k];
+          if(typeof a.q==="number"&&a.q>0)applyFast(id,a.q,fk,false);
+          else entry(id);
+        }
         rebuild();
       }
+      function dropPeer(id){gone[id]=1;if(others[id]){delete others[id];rebuild();}}
+      function parse(d){if(typeof d!=="string"||d.length>MAXMSG)return null;try{var m=JSON.parse(d);return m&&typeof m==="object"&&!Array.isArray(m)?m:null;}catch(e){return null;}}
+      function onHubMsg(d){   // client side: messages from the hub
+        var m=parse(d);if(!m)return;
+        if(m.t==="pi"){put(hubConn,JSON.stringify({t:"po",c:m.c}),false);return;}
+        if(m.t==="po"){pong("hub",m.c);return;}
+        if(m.t==="all"){applyAll(m.p);if(!settled){rebuild();fin(api);}}
+        else if(m.t==="s"&&typeof m.p==="string")applySlow(m.p,m.k,false);
+        else if(m.t==="f"&&typeof m.p==="string")applyFast(m.p,m.q,m.k,false);
+        else if(m.t==="left"&&typeof m.p==="string")dropPeer(m.p);
+      }
       api={name:"lobby-"+code,
-        presence:function(patch){for(var k in patch){if(patch[k]===null)delete pres[k];else pres[k]=patch[k];}rebuild();if(!flushT)flushT=setTimeout(flush,30);return Promise.resolve();},
-        peers:function(){return snap;},
-        onPeers:function(h){hs.push(h);setTimeout(function(){h({peers:snap});},0);return function(){hs=hs.filter(function(x){return x!==h;});};},
+        presence:function(patch){
+          var any=false;
+          for(var k in patch){
+            var v=patch[k];
+            if(FAST[k]){if(v===null)delete pres[k];else pres[k]=v;fastDirty=true;any=true;continue;}
+            var s=v===null||v===undefined?"\u0000":JSON.stringify(v);
+            if(s===lastStr[k])continue;   // unchanged: nothing to send
+            lastStr[k]=s;ver[k]=(ver[k]||0)+1;dirtyS[k]=1;any=true;
+            if(v===null||v===undefined)delete pres[k];else pres[k]=v;
+          }
+          if(any){rebuild();if(!flushT)flushT=setTimeout(flush,0);}
+          return Promise.resolve();
+        },
+        peers:function(){if(snapDirty){clearTimeout(rbT);doRebuild();}return snap;},
+        onPeers:function(h){hs.push(h);setTimeout(function(){h({peers:api.peers()});},0);return function(){hs=hs.filter(function(x){return x!==h;});};},
+        ping:function(){var w=-1,now=Date.now();for(var k in rtt)if(now-rtt[k].at<7000)w=Math.max(w,rtt[k].ms);return w;},
         connected:function(){return isHub?!!peer&&!peer.destroyed&&!peer.disconnected:!!hubConn&&hubConn.open;},
-        leave:function(){left=true;clearTimeout(flushT);hs=[];kill();return Promise.resolve();}};
+        leave:function(){left=true;clearTimeout(flushT);clearTimeout(rbT);clearInterval(pingI);hs=[];kill();return Promise.resolve();}};
       try{
         var O=window.SB_PEER_OPTS||{};
         if(isHub){
@@ -682,19 +772,21 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
           peer.on("open",function(id){me=id;rebuild();fin(api);});
           peer.on("disconnected",function(){if(!left&&!peer.destroyed)try{peer.reconnect();}catch(e){}});   // keeps new players able to find you
           peer.on("connection",function(c){
-            if(Object.keys(clients).length>=MAXC){c.on("open",function(){try{c.close();}catch(e){}});return;}
-            function gone(){if(clients[c.peer]===c){delete clients[c.peer];delete others[c.peer];toAll({t:"left",peer:c.peer});rebuild();}}
+            // lobby full, or a player on an older version of the game
+            if(Object.keys(clients).length>=MAXC||gone[c.peer]||c.serialization!=="raw"){c.on("open",function(){try{c.close();}catch(e){}});return;}
+            function bye(){if(clients[c.peer]===c){delete clients[c.peer];delete rtt[c.peer];dropPeer(c.peer);toAll(JSON.stringify({t:"left",p:c.peer}),false);}}
             c.on("open",function(){
               clients[c.peer]=c;
-              var all={};all[me]=Object.assign({},pres);for(var k in others)if(k!==c.peer)all[k]=others[k];
-              put(c,{t:"all",p:all});
+              put(c,JSON.stringify({t:"all",p:fullState(c.peer)}),false);
             });
             c.on("data",function(d){
-              if(!d||d.t!=="p"||!d.p||typeof d.p!=="object"||Array.isArray(d.p))return;
-              var p=d.p;p.host=false;delete p.started;           // only the host can be host or start the game
-              others[c.peer]=Object.freeze(p);toAll({t:"p",peer:c.peer,p:p},c.peer);rebuild();
+              var m=parse(d);if(!m||"p" in m)return;
+              if(m.t==="pi"){put(c,JSON.stringify({t:"po",c:m.c}),false);return;}
+              if(m.t==="po"){pong(c.peer,m.c);return;}
+              if(m.t==="s"){var acc=applySlow(c.peer,m.k,true);if(acc)toAll(JSON.stringify({t:"s",p:c.peer,k:acc}),false,c.peer);}
+              else if(m.t==="f"){if(applyFast(c.peer,m.q,m.k,true)){var g=m.k&&m.k.g;toAll(JSON.stringify({t:"f",p:c.peer,q:m.q,k:g!==undefined?{g:g}:{}}),true,c.peer);}}
             });
-            c.on("close",gone);c.on("error",gone);
+            c.on("close",bye);c.on("error",bye);
           });
           peer.on("error",function(e){
             if(!settled){if(e.type==="unavailable-id")return fin("taken");
@@ -704,9 +796,13 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
           peer=new Peer(O);
           peer.on("open",function(id){
             me=id;
-            var c=peer.connect(hubId,{serialization:"json",reliable:true});hubConn=c;
-            c.on("open",function(){if(Object.keys(pres).length)put(c,{t:"p",p:pres});rebuild();fin(api);});
-            c.on("data",onMsg);
+            var c=peer.connect(hubId,{serialization:"raw",reliable:false});hubConn=c;
+            c.on("open",function(){
+              // send everything we have so far (name, look...) as one delta
+              if(Object.keys(pres).length){for(var k in pres)if(!FAST[k])dirtyS[k]=1;fastDirty=true;flush();}
+              verT=setTimeout(function(){fail("Connected to the host, but their game is a different version. Both of you: reload the page (Ctrl+F5), then try again.");},7000);
+            });
+            c.on("data",onHubMsg);
             c.on("close",function(){if(settled&&!left){others={};rebuild();}});
             c.on("error",function(){});
           });
@@ -819,7 +915,8 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     var hp2=list.filter(function(p){return p.presence&&p.presence.host===true;})[0];
     if(!isHost&&!inGame&&hp2){var nb=n2(hp2.presence.ru,0,0,1023);if(nb!==ruBits()){ruSet(nb);drawRules();}
       var hc=hp2.presence.cfg;if(hc&&typeof hc==="object"){var o0=JSON.stringify(CFG);cfgFrom(hc);if(JSON.stringify(CFG)!==o0)drawCfg();}}
-    if(!isHost&&inGame&&hp2&&hp2.presence.ms)msApply(hp2.presence.ms);
+    if(!isHost&&inGame&&hp2&&hp2.presence.ms&&hp2.presence!==lastHostPr){lastHostPr=hp2.presence;
+      var mm=Object.assign({},hp2.presence.ms),mt=hp2.presence.mt;if(Array.isArray(mt)){mm.rem=mt[0];mm.tp=mt[1];}else if(MS){mm.rem=MS.rem;mm.tp=MS.tp;}msApply(mm);}
     if(!isHost&&inGame&&rm&&MS&&!hp2&&!hostGone){hostGone=true;toast("The host left the game.");setTimeout(function(){if(inGame&&hostGone)backToTitle();},1800);}
     if(!inGame&&!isHost&&hp2&&hp2.presence.started===true)startGame();
   }
@@ -2405,7 +2502,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   }
   function avRemove(k){var a=avs[k];if(!a)return;blocksDrop(a);if(a.ring)scene.remove(a.ring);if(a.treeM)scene.remove(a.treeM);if(a.stream){scene.remove(a.stream.f);scene.remove(a.stream.o);}scene.remove(a.c.root);scene.remove(a.c.shadow);if(a.dropM)scene.remove(a.dropM);a.tag.remove();delete avs[k];}
   function avSync(p){
-    var pr=p.presence||{},g=pr.g;if(!g||typeof g!=="object")return;
+    var pr=p.presence||{},g=gOf(pr);if(!g||typeof g!=="object")return;
     var a=avs[p.peer],now=performance.now();
     if(!a){
       var LK=lookFrom(Array.isArray(pr.look)?pr.look:[],teamOf(p.peer));
@@ -2435,7 +2532,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
       if(dq){var t=Math.round(n2(dq[2],0,0,4));if(t){var M=mkEq(t,a.mod);M.scale.setScalar(0.85);M.rotation.y=n2(dq[3],0,-7,7);M.position.set(n2(dq[0],0,-MAP,MAP),0,n2(dq[1],0,-MAP,MAP));scene.add(M);
         if(t!==4){M.updateMatrixWorld(true);M.position.y=0.01-new T.Box3().setFromObject(M).min.y;}M.visible=false;a.dropM=M;}}}
     blocksSync(a,g);
-    a.first=false;
+    a.first=false;a.pr=pr;
   }
   function avReskin(a,lk,peer){
     scene.remove(a.c.root);scene.remove(a.c.shadow);var LK=lookFrom(lk,teamOf(peer));a.c=mkAvatar(LK);a.mod=LK.mod;a.quiet=LK.shoes[0]===1;a.eqT=-1;a.eqM=null;a.hdT=-2;
@@ -2491,13 +2588,16 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     // name and health above their head
     if(vis&&!a.tr){var sc=screenAt(a.x,2.35,a.z);a.tag.style.display=sc.on?"":"none";a.tag.style.left=sc.x+"px";a.tag.style.top=sc.y+"px";}else a.tag.style.display="none";
   }
-  function msPublic(){return {id:MS.id,ph:MS.ph,mode:MS.mode,map:MS.map,tm:MS.tm,rem:r2(MS.rem),tp:r2(MS.tp),w:MS.w,res:MS.res,pc:MS.pc};}
+  // match state without the clock and the tree position: those change every tick and travel in "mt"
+  function msPublic(){return {id:MS.id,ph:MS.ph,mode:MS.mode,map:MS.map,tm:MS.tm,w:MS.w,res:MS.res,pc:MS.pc};}
   function netFrame(dt){
     if(!inGame||!rm||!MS)return;
+    if(dt>0)fpsS+=(Math.min(240,1/dt)-fpsS)*0.05;
     var list=rm.peers(),bp=botPeers(list);
-    if(list!==lastList||bp.src!==lastBl){
-      lastList=list;lastBl=bp.src;var seen={};
-      list.forEach(function(p){if(p.sameTab){myPeer=p.peer;return;}if(p.kind!=="viewer")return;seen[p.peer]=1;avSync(p);});
+    if(list!==lastList||bp.src!==lastBl||syncGen!==lastGen){
+      var resync=syncGen!==lastGen;lastList=list;lastBl=bp.src;lastGen=syncGen;var seen={};
+      // only players whose data changed since last time get updated
+      list.forEach(function(p){if(p.sameTab){myPeer=p.peer;return;}if(p.kind!=="viewer")return;seen[p.peer]=1;var a0=avs[p.peer];if(resync||!a0||a0.pr!==p.presence)avSync(p);});
       bp.peers.forEach(function(p){seen[p.peer]=1;avSync(p);});
       for(var k in avs)if(!seen[k]||!avs[k].c)avRemove(k);
       for(k in avs)if(!isBotId(k)&&!(list.some(function(p){return p.peer===k&&p.presence&&p.presence.g;})))avRemove(k);
@@ -2507,15 +2607,18 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     if(isHost)matchTick(dt);else MS.rem-=dt;
     if(dead){respawnT-=dt;bigEl.textContent="Splatted by "+nameOf(killer)+"! Back in "+Math.max(0,respawnT).toFixed(1)+" s";bigEl.classList.remove("off");if(respawnT<=0)respawn();}
     scoreT-=dt;if(scoreT<=0){scoreT=0.5;var parts=[];scoreRows().forEach(function(r){parts.push((r.tm>=0?"["+TEAMS[r.tm][0][0]+"] ":"")+(r.id===myPeer?"You":r.name)+"  "+r.k);});
-      codeEl.textContent="Lobby "+code+(ruBits()?"  ·  test rules":"")+"\n"+parts.join("\n");}
+      var pg=rm.ping?rm.ping():-1;
+      codeEl.textContent="Lobby "+code+"  ·  "+Math.round(fpsS)+" fps"+(pg>=0?"  ·  ping "+Math.round(pg)+" ms":"")+(ruBits()?"  ·  test rules":"")+"\n"+parts.join("\n");}
     netT-=dt;if(netT>0)return;netT=1/15;
     var cyv=eqM&&eqCarry()===4?P.hips+eqM.userData.chute.rotation.y:0;
-    var g={x:r2(P.x),z:r2(P.z),vx:r2(dead?0:P.vx),vz:r2(dead?0:P.vz),hi:r2(wrap(P.hips)),to:r2(wrap(P.torso)),hp:Math.round(hp),mh:ST.hp,dead:dead?1:0,tr:treeOn?1:0,kb:boostT>0?1:0,
-      eq:eqCarry(),hd:hand===null?-1:hand,pk:craft>=0&&!eqActive()?craftType:-1,pp:craft>=0?r2(Math.min(1,craft/CRAFT)):0,bl:blowing?1:0,sp:spraying?1:0,cy:r2(wrap(cyv)),ds:deathSeq,by:killer,k:kills,s:myShots,h:myHits,
+    // fast (every tick, compact): position, pose, hands, recent throws and hits
+    var patch={g:encG({x:r2(P.x),z:r2(P.z),vx:dead?0:P.vx,vz:dead?0:P.vz,hi:r2(wrap(P.hips)),to:r2(wrap(P.torso)),hp:Math.round(hp),dead:dead,tr:treeOn,kb:boostT>0,
+      eq:eqCarry(),hd:hand===null?-1:hand,pk:craft>=0&&!eqActive()?craftType:-1,pp:craft>=0?Math.min(1,craft/CRAFT):0,bl:blowing,sp:spraying,cy:r2(wrap(cyv)),s:fresh(myShots,8),h:fresh(myHits,10)}),
+      // slow (only sent when they change): score, dropped gear, snow blocks
+      sc:[deathSeq,killer,kills,ST.hp],
       dq:eqDrop?[r2(eqDrop.x),r2(eqDrop.z),eqDrop.t,r2(eqDrop.m.rotation.y)]:null,
-      bw:blkMine.map(function(o){return [r2(o.x),r2(o.z),o.id];})};
-    var patch={g:g};
-    if(isHost){botOut=botsOut();patch.bt=BOTS.length?botOut:null;patch.ms=msPublic();}
+      bw:blkMine.length?blkMine.map(function(o){return [r2(o.x),r2(o.z),o.id];}):null};
+    if(isHost){botOut=botsOut();patch.bs=BOTS.length?botOut.bs:null;patch.bt=BOTS.length?botOut.bt:null;patch.ms=msPublic();patch.mt=[r2(MS.rem),r2(MS.tp)];}
     rm.presence(patch).catch(function(){});
   }
 
@@ -2556,6 +2659,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function msApply(raw){
     var m=msClean(raw);if(!m||!inGame)return;
     if(!MS||MS.id!==m.id){beginMatch(m);return;}
+    if(JSON.stringify(m.tm)!==JSON.stringify(MS.tm))syncGen++;
     var ph=MS.ph;MS.ph=m.ph;MS.rem=m.rem;MS.tp=m.tp;MS.w=m.w;MS.tm=m.tm;MS.res=m.res;MS.pc=m.pc;
     if(ph!==MS.ph)phaseChanged();
   }
@@ -2690,7 +2794,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   }
 
   // ---- bots (they live on the host's page and are shown to everyone as players) ----
-  var BOTS=[],botOut=[],botBalls=[],BOTNAMES=["Pip","Frosty","Mitten","Blizzard","Flurry","Icicle","Slush","Sleet"],lastBl=null,botHitSeen={};
+  var BOTS=[],botOut=null,botBalls=[],BOTNAMES=["Pip","Frosty","Mitten","Blizzard","Flurry","Icicle","Slush","Sleet"],lastBl=null,botHitSeen={};
   var DIFF=[{err:0.30,cd:1.55,spd:4.0,react:0.8,lead:0,hp:90,fm:1.3},{err:0.15,cd:0.95,spd:5.2,react:0.45,lead:0.6,hp:100,fm:1},{err:0.06,cd:0.6,spd:6.3,react:0.2,lead:1,hp:110,fm:0.85}];
   var BEQLOAD=[0,1.8,0,2.4,0,0];   // load time of the shovel and the potato cannon
   function ri(n){return Math.floor(Math.random()*n);}
@@ -2724,7 +2828,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     b.sbs=[L.sb,L.s2];b.eq=L.eq;b.l[8]=L.sb;b.l[9]=L.s2;b.l[10]=L.eq;b.l[11]=0;botStats(b);botGear(b,!!RU.load);
   }
   function botsInit(n,df){
-    BOTS=[];botBalls=[];botOut=[];botHitSeen={};
+    BOTS=[];botBalls=[];botOut=null;botHitSeen={};
     for(var i=0;i<n;i++){
       var b={id:"bot"+(i+1),n:"Bot "+BOTNAMES[i%8],x:0,z:0,vx:0,vz:0,hi:0,to:0,hp:100,mh:100,dead:true,rt:0.2+i*0.25,k:0,ds:0,by:"",cd:1,s:[],h:[],sid:0,hid:0,tgt:null,tt:0,sw:0,str:1,seen:0,wx:0,wz:0,wt:0,df:df,
         l:[0,0,0,0,0,0,0,0,0,1,0,0],sbs:[0,1],eq:0,hand:-1,off:[],cr:-1,ct:0,cT:1,ld:false,bu:0,bc:1,bt:0,bl:0,sp2:0,rg:-1,st:null};
@@ -2908,25 +3012,35 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     b.to=turn(b.to,face!==null?face:(spd>0.5?Math.atan2(b.vx,b.vz):b.to),1-Math.exp(-(face!==null?14:6)*dt));
     var dh=wrap(b.hi-b.to);if(Math.abs(dh)>TWIST)b.hi=wrap(b.to+Math.sign(dh)*TWIST);
   }
+  // bots on the network: "bs" (who they are, score; sent when it changes) and "bt" (compact state every tick)
   function botsOut(){
-    return BOTS.map(function(b){return {id:b.id,n:b.n,l:b.l.slice(),x:r2(b.x),z:r2(b.z),vx:r2(b.dead?0:b.vx),vz:r2(b.dead?0:b.vz),hi:r2(wrap(b.hi)),to:r2(wrap(b.to)),hp:Math.round(b.hp),mh:b.mh,
-      dead:b.dead?1:0,ds:b.ds,by:b.by,k:b.k,s:b.s.slice(),h:b.h.slice(),eq:b.eq,hd:b.hand,tr:0,kb:0,bl:b.bl,sp:b.sp2,cy:r2(wrap(b.to)),dq:null,
-      pk:b.cr>=0&&b.ct>=0?b.ct:-1,pp:b.cr>=0?r2(Math.min(1,b.cr/b.cT)):0};});
+    var bs=[],bt=[];
+    BOTS.forEach(function(b){
+      bs.push([b.id,b.n,b.l.slice(),b.mh,b.ds,b.by,b.k]);
+      bt.push(encG({x:r2(b.x),z:r2(b.z),vx:b.dead?0:b.vx,vz:b.dead?0:b.vz,hi:r2(wrap(b.hi)),to:r2(wrap(b.to)),hp:Math.round(b.hp),dead:b.dead,tr:0,kb:0,bl:b.bl,sp:b.sp2,
+        eq:b.eq,hd:b.hand,pk:b.cr>=0&&b.ct>=0?b.ct:-1,pp:b.cr>=0?Math.min(1,b.cr/b.cT):0,cy:r2(wrap(b.to)),s:fresh(b.s,8),h:fresh(b.h,10)}));
+    });
+    return {bs:bs,bt:bt};
   }
+
   // what guests (and the host) show: the host's bots as pseudo-players
   function botPeers(list){
-    var src=null;
-    if(isHost)src=botOut;else{var hp=list.filter(function(p){return p.presence&&p.presence.host===true;})[0];src=hp&&hp.presence&&hp.presence.bt;}
-    if(!Array.isArray(src))return {src:null,peers:[]};
-    var out=[];src.slice(0,8).forEach(function(e){if(e&&typeof e==="object"&&isBotId(e.id))out.push({peer:e.id,presence:{name:typeof e.n==="string"?e.n:"Bot",look:Array.isArray(e.l)?e.l:[],g:e},kind:"viewer",sameTab:false});});
+    var src=null,bs=null,bt=null;
+    if(isHost){src=botOut;bs=botOut&&botOut.bs;bt=botOut&&botOut.bt;}
+    else{var hp=list.filter(function(p){return p.presence&&p.presence.host===true;})[0];if(hp&&hp.presence){src=hp.presence;bs=hp.presence.bs;bt=hp.presence.bt;}}
+    if(!Array.isArray(bs)||!Array.isArray(bt))return {src:null,peers:[]};
+    var out=[];
+    bs.slice(0,8).forEach(function(e,i){if(!Array.isArray(e)||!isBotId(e[0])||!Array.isArray(bt[i]))return;
+      out.push({peer:e[0],presence:{name:typeof e[1]==="string"?e[1]:"Bot",look:Array.isArray(e[2])?e[2]:[],g:bt[i],sc:[e[4],e[5],e[6],e[3]]},kind:"viewer",sameTab:false});});
     return {src:src,peers:out};
   }
+
   // the host applies hits that guests landed on bots
   function botHitsFromGuests(list){
     if(!isHost||!BOTS.length)return;
-    list.forEach(function(p){if(p.sameTab||!p.presence||!p.presence.g||!Array.isArray(p.presence.g.h))return;
+    list.forEach(function(p){var g=p.sameTab?null:gOf(p.presence);if(!g||!Array.isArray(g.h))return;
       var seen=botHitSeen[p.peer]||0,mx=seen;
-      p.presence.g.h.forEach(function(x){if(!x||typeof x!=="object"||!isBotId(x.p))return;var id=n2(x.i,0,0,1e12);
+      g.h.forEach(function(x){if(!x||typeof x!=="object"||!isBotId(x.p))return;var id=n2(x.i,0,0,1e12);
         if(id>seen){botDamage(botById(x.p),n2(x.d,0,0,100),p.peer);}mx=Math.max(mx,id);});
       botHitSeen[p.peer]=mx;});
   }
@@ -3053,6 +3167,29 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     hand=null;off=[];lastKey="";eqStart();   // every respawn starts empty-handed; the "Start with snowballs" rule refills right after (spawnLoad)
     while(off.length>offCap(off))off.pop();
     showAmmo();lastSig=loadSig();
+  }
+
+  // ======== compact network state ========
+  // g: [x,z,vx,vz,hips,torso,hp,flags,equipment,ball in hand,packing type,packing progress,chute aim,(throws),(hits)]
+  // flags: 1 down, 2 tree disguise, 4 boost, 8 leaf blower on, 16 snow blower on
+  var syncGen=0,lastGen=0,lastHostPr=null,fpsS=60,sentN=new WeakMap(),gCache=new WeakMap();
+  function r1(v){return Math.round(v*10)/10;}
+  // throws and hits ride along in a few ticks in a row (so one lost packet can't lose them), then stop
+  function fresh(list,n){var out=[];for(var i=0;i<list.length;i++){var e=list[i],c=sentN.get(e)||0;if(c<n){out.push(e);sentN.set(e,c+1);}}return out;}
+  function encG(o){
+    var f=(o.dead?1:0)|(o.tr?2:0)|(o.kb?4:0)|(o.bl?8:0)|(o.sp?16:0);
+    var a=[o.x,o.z,r1(o.vx),r1(o.vz),o.hi,o.to,o.hp,f,o.eq,o.hd,o.pk,r1(o.pp),o.cy];
+    if(o.s.length||o.h.length){a.push(o.s);a.push(o.h);}
+    return a;
+  }
+  function gOf(pr){
+    if(!pr||!pr.g)return null;var a=pr.g;if(!Array.isArray(a))return typeof a==="object"?a:null;
+    var c=gCache.get(pr);if(c)return c;
+    var f=a[7]|0,sc=Array.isArray(pr.sc)?pr.sc:[];
+    c={x:a[0],z:a[1],vx:a[2],vz:a[3],hi:a[4],to:a[5],hp:a[6],dead:f&1,tr:f&2?1:0,kb:f&4?1:0,bl:f&8?1:0,sp:f&16?1:0,eq:a[8],hd:a[9],pk:a[10],pp:a[11],cy:a[12],
+      s:Array.isArray(a[13])?a[13]:[],h:Array.isArray(a[14])?a[14]:[],ds:sc[0],by:sc[1],k:sc[2],mh:sc[3],dq:Array.isArray(pr.dq)?pr.dq:null,bw:Array.isArray(pr.bw)?pr.bw:[]};
+    if(Object.isFrozen(pr))gCache.set(pr,c);
+    return c;
   }
 
   function matchFrames(dt){blocksFrame(dt);tugVisual(dt);mhudFrame(dt);ovlFrame(dt);selfRingFrame();}
