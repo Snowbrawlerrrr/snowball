@@ -79,7 +79,7 @@ body.menu #hud,body.menu #bar,body.menu #touch{display:none}
 #ovl h2{margin:0 0 6px;font-size:24px;font-family:'Lilita One','Arial Rounded MT Bold',ui-rounded,system-ui,sans-serif;font-weight:400}
 .row{display:flex;align-items:center;gap:6px;margin:4px 0}.row b{flex:0 0 96px;font-size:13px}.row span{flex:1;text-align:center;font-size:14px}
 .row button{width:34px;height:34px;border-radius:50%;border:1px solid var(--ink);background:transparent;color:var(--ink);font-size:20px;cursor:pointer}
-.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:2px solid var(--ink);background:transparent;color:var(--ink)}.sel:disabled{opacity:.75}
+select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:2px solid var(--ink);background:transparent;color:var(--ink)}select.sel:disabled{opacity:.75}
 .vgrid{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
 .vbtn{font:inherit;font-weight:600;padding:9px 12px;border-radius:12px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;margin-top:6px}.vbtn.sel{background:var(--ink);color:var(--pill)}
 .rtab{width:100%;border-collapse:collapse;margin:6px 0}.rtab td{padding:3px 6px;border-bottom:1px solid #8884}.rtab td:last-child{text-align:right;font-weight:700}
@@ -2413,7 +2413,7 @@ body.menu #hud,body.menu #bar,body.menu #touch{display:none}
     var lk2=(Array.isArray(pr.look)?pr.look.join(","):"")+"|"+teamOf(p.peer);if(lk2!==a.lkKey){a.lkKey=lk2;avReskin(a,Array.isArray(pr.look)?pr.look:[],p.peer);}
     a.nx=n2(g.x,a.x,-MAP,MAP);a.nz=n2(g.z,a.z,-MAP,MAP);a.nvx=n2(g.vx,0,-12,12);a.nvz=n2(g.vz,0,-12,12);
     a.nhi=n2(g.hi,0,-7,7);a.nto=n2(g.to,0,-7,7);a.cy=n2(g.cy,0,-14,14);a.rt=now;
-    a.neq=Math.round(n2(g.eq,0,0,5));a.nhd=Math.round(n2(g.hd,-1,-1,SNOW.length-1));a.bl=!!g.bl;a.sp=!!g.sp;a.k=Math.round(n2(g.k,0,0,9999));
+    a.neq=Math.round(n2(g.eq,0,0,5));a.pk=Math.round(n2(g.pk,-1,-1,SNOW.length-1));a.pp=n2(g.pp,0,0,1);a.nhd=Math.round(n2(g.hd,-1,-1,SNOW.length-1));a.bl=!!g.bl;a.sp=!!g.sp;a.k=Math.round(n2(g.k,0,0,9999));
     a.mh=n2(g.mh,100,50,200);var nhp=n2(g.hp,100,0,200);a.hp=nhp;a.tagB.style.width=Math.min(100,nhp/a.mh*100)+"%";a.tr=!!g.tr;a.kb=!!g.kb;
     // hits they landed on you
     var hl=Array.isArray(g.h)?g.h:[],mh=a.lh||0;
@@ -2450,11 +2450,13 @@ body.menu #hud,body.menu #bar,body.menu #touch{display:none}
     c.torso.rotation.y=wrap(a.to-a.hi);c.torso.rotation.x=a.neq===4?0.25:0.12*amp;c.torso.rotation.z=cs*0.05*amp;
     // equipment and the ball in hand
     if(a.eqT!==a.neq){if(a.eqM&&a.eqM.parent)a.eqM.parent.remove(a.eqM);a.eqM=null;a.eqT=a.neq;if(a.neq){a.eqM=mkEq(a.neq,a.mod);placeEq(a.eqM,a.neq,c.root,c.torso);}}
-    var hd=a.neq&&a.neq!==5?-1:a.nhd;if(hd!==a.hdT){a.hdT=hd;while(c.hand.children.length)c.hand.remove(c.hand.children[0]);if(hd>=0)c.hand.add(ballModel(hd));}
+    var hd=a.neq&&a.neq!==5?-1:(a.pk>=0?a.pk:a.nhd);if(hd!==a.hdT){a.hdT=hd;while(c.hand.children.length)c.hand.remove(c.hand.children[0]);if(hd>=0)c.hand.add(ballModel(hd));}
     if(a.thr>=0){a.thr+=dt;if(a.thr>0.5)a.thr=-1;}
     if(a.neq&&ARMS[a.neq]){var A=ARMS[a.neq];c.armL.rotation.set(A[0][0],A[0][1],A[0][2]);c.armR.rotation.set(A[1][0],A[1][1],A[1][2]);}
     else{var ta=a.thr<0?0:(a.thr<0.14?0.9-3.2*(a.thr/0.14):-2.3*(1-(a.thr-0.14)/0.36));
-      c.armL.rotation.set(-la*0.9,0,0.1);c.armR.rotation.set(a.thr>=0?ta:la*0.9,0,-0.1);c.hand.visible=!(a.thr>=0&&a.thr<0.28);}
+      c.armL.rotation.set(-la*0.9,0,0.1);c.armR.rotation.set(a.thr>=0?ta:la*0.9,0,-0.1);c.hand.visible=!(a.thr>=0&&a.thr<0.28);
+      if(a.pk>=0&&!a.neq||a.pk>=0&&a.neq===5){var pw=performance.now()/110;c.armR.rotation.set(-0.95+Math.sin(pw)*0.22,0,-0.1);c.armL.rotation.set(-0.8-Math.sin(pw)*0.22,0,0.1);c.torso.rotation.x+=0.3;}}
+    c.hand.scale.setScalar(a.pk>=0?0.35+0.65*a.pp:1);
     if(a.eqM&&a.neq===4){a.eqM.position.y=-bob/0.85;animSB(a.eqM,dt,sp>0.5,dot,wrap(a.cy-a.hi));}
     // can you see them?
     var vis=!a.dead&&canSee(a.x,a.z);
@@ -2505,7 +2507,7 @@ body.menu #hud,body.menu #bar,body.menu #touch{display:none}
     netT-=dt;if(netT>0)return;netT=1/15;
     var cyv=eqM&&eqCarry()===4?P.hips+eqM.userData.chute.rotation.y:0;
     var g={x:r2(P.x),z:r2(P.z),vx:r2(dead?0:P.vx),vz:r2(dead?0:P.vz),hi:r2(wrap(P.hips)),to:r2(wrap(P.torso)),hp:Math.round(hp),mh:ST.hp,dead:dead?1:0,tr:treeOn?1:0,kb:boostT>0?1:0,
-      eq:eqCarry(),hd:hand===null?-1:hand,bl:blowing?1:0,sp:spraying?1:0,cy:r2(wrap(cyv)),ds:deathSeq,by:killer,k:kills,s:myShots,h:myHits,
+      eq:eqCarry(),hd:hand===null?-1:hand,pk:craft>=0&&!eqActive()?craftType:-1,pp:craft>=0?r2(Math.min(1,craft/CRAFT)):0,bl:blowing?1:0,sp:spraying?1:0,cy:r2(wrap(cyv)),ds:deathSeq,by:killer,k:kills,s:myShots,h:myHits,
       dq:eqDrop?[r2(eqDrop.x),r2(eqDrop.z),eqDrop.t,r2(eqDrop.m.rotation.y)]:null,
       bw:blkMine.map(function(o){return [r2(o.x),r2(o.z),o.id];})};
     var patch={g:g};
@@ -2685,27 +2687,76 @@ body.menu #hud,body.menu #bar,body.menu #touch{display:none}
 
   // ---- bots (they live on the host's page and are shown to everyone as players) ----
   var BOTS=[],botOut=[],botBalls=[],BOTNAMES=["Pip","Frosty","Mitten","Blizzard","Flurry","Icicle","Slush","Sleet"],lastBl=null,botHitSeen={};
-  var DIFF=[{err:0.30,cd:1.55,spd:4.0,react:0.8,lead:0,hp:90},{err:0.15,cd:0.95,spd:5.2,react:0.45,lead:0.6,hp:100},{err:0.06,cd:0.6,spd:6.3,react:0.2,lead:1,hp:110}];
+  var DIFF=[{err:0.30,cd:1.55,spd:4.0,react:0.8,lead:0,hp:90,fm:1.3},{err:0.15,cd:0.95,spd:5.2,react:0.45,lead:0.6,hp:100,fm:1},{err:0.06,cd:0.6,spd:6.3,react:0.2,lead:1,hp:110,fm:0.85}];
+  var BEQLOAD=[0,1.8,0,2.4,0,0];   // load time of the shovel and the potato cannon
+  function ri(n){return Math.floor(Math.random()*n);}
+  // a random loadout: clothes, two snowball types and (half the time) a piece of equipment
+  function botRoll(b){
+    var l=b.l;l[0]=ri(3);l[1]=ri(9);l[2]=ri(4);l[3]=ri(9);l[4]=ri(3);l[5]=ri(9);l[6]=ri(3);l[7]=ri(9);
+    var t1=ri(SNOW.length),t2=ri(SNOW.length-1);if(t2>=t1)t2++;
+    b.sbs=[t1,t2];b.eq=Math.random()<0.5?1+ri(5):0;
+    l[8]=t1;l[9]=t2;l[10]=b.eq;l[11]=b.eq===5&&Math.random()<0.4?1:0;
+  }
+  // health, speed, forming time, throw delay and off-hand room from what the bot wears
+  function botStats(b){
+    var st={hp:0,spd:1,form:1,cd:0.5,offAdd:0,noOff:false};
+    [["head",0],["gloves",2],["shoes",4],["clothes",6]].forEach(function(p){var it=ITEMS[p[0]][b.l[p[1]]]||{};
+      st.hp+=it.hp||0;st.spd+=it.spd||0;if(it.form)st.form*=1/(1+it.form);if(it.cd)st.cd=it.cd;if(it.off)st.offAdd+=it.off;if(it.noOff)st.noOff=true;});
+    b.st=st;
+  }
+  function botCap(b,list){
+    var box=b.eq===5?(b.l[11]===1?2:1):0;if(b.st.noOff)return box;
+    var c=99;list.forEach(function(t){c=Math.min(c,SNOW[t].off);});return c+b.st.offAdd+box;
+  }
+  // empty hands (or ready, with the "spawn with snowballs ready" rule and on every ladder rung)
+  function botGear(b,full){
+    b.hand=-1;b.off=[];b.cr=-1;b.ld=false;b.bu=0;b.bc=1;b.bl=0;b.sp2=0;
+    if(!full)return;
+    if(b.eq===1||b.eq===3)b.ld=true;
+    else if(b.eq===0||b.eq===5){var t=b.sbs[0];b.hand=t;while(b.off.length+1<=botCap(b,b.off.concat([t]))&&b.off.length<6)b.off.push(t);}
+  }
+  function botRung(b){
+    var r=Math.min(b.k,LADDER.length-1),L=LADDER[r];b.rg=r;
+    b.sbs=[L.sb,L.s2];b.eq=L.eq;b.l[8]=L.sb;b.l[9]=L.s2;b.l[10]=L.eq;b.l[11]=0;botStats(b);botGear(b,true);
+  }
   function botsInit(n,df){
     BOTS=[];botBalls=[];botOut=[];botHitSeen={};
     for(var i=0;i<n;i++){
-      var rc=function(){return Math.floor(Math.random()*9);};
       var b={id:"bot"+(i+1),n:"Bot "+BOTNAMES[i%8],x:0,z:0,vx:0,vz:0,hi:0,to:0,hp:100,mh:100,dead:true,rt:0.2+i*0.25,k:0,ds:0,by:"",cd:1,s:[],h:[],sid:0,hid:0,tgt:null,tt:0,sw:0,str:1,seen:0,wx:0,wz:0,wt:0,df:df,
-        l:[Math.floor(Math.random()*3),rc(),Math.floor(Math.random()*4),rc(),Math.floor(Math.random()*3),rc(),Math.floor(Math.random()*3),rc(),0,1,0,0]};
-      BOTS.push(b);
+        l:[0,0,0,0,0,0,0,0,0,1,0,0],sbs:[0,1],eq:0,hand:-1,off:[],cr:-1,ct:0,cT:1,ld:false,bu:0,bc:1,bt:0,bl:0,sp2:0,rg:-1,st:null};
+      botRoll(b);botStats(b);BOTS.push(b);
     }
   }
   function botById(id){for(var i=0;i<BOTS.length;i++)if(BOTS[i].id===id)return BOTS[i];return null;}
   function botRespawn(b){
-    var s=spawnSpot(teamOf(b.id));b.x=s.x;b.z=s.z;b.vx=b.vz=0;b.mh=DIFF[b.df].hp;b.hp=b.mh;b.dead=false;b.cd=1+Math.random();b.tgt=null;b.seen=0;b.wt=0;
+    var s=spawnSpot(teamOf(b.id));b.x=s.x;b.z=s.z;b.vx=b.vz=0;
+    if(MS.mode===2)botRung(b);else{botRoll(b);botStats(b);botGear(b,!!RU.load);}
+    b.mh=DIFF[b.df].hp+b.st.hp;b.hp=b.mh;b.dead=false;b.cd=1+Math.random();b.tgt=null;b.seen=0;b.wt=0;
   }
   function botDamage(b,d,by){
     if(!b||b.dead||!MS||MS.ph!=="play")return;
     b.hp-=d;if(b.hp>0)return;
-    b.hp=0;b.dead=true;b.ds++;b.by=by;b.rt=3.5;
+    b.hp=0;b.dead=true;b.ds++;b.by=by;b.rt=3.5;b.cr=-1;b.bu=0;b.bl=0;b.sp2=0;
     if(isBotId(by)){var kb=botById(by);if(kb)kb.k++;}
   }
   function botCredit(id){var b=botById(id);if(b)b.k++;}
+  // one hit from a bot: on the host's own character, on another bot, or sent to the guest it hit
+  function botHurt(bo,e,d,sb){
+    if(!bo)return;
+    if(e.id===myPeer)takeDamage(d,bo.id,!!sb);
+    else if(isBotId(e.id))botDamage(botById(e.id),d,bo.id);
+    else{bo.h.push(sb?{i:++bo.hid,p:e.id,d:d,s:1}:{i:++bo.hid,p:e.id,d:d});if(bo.h.length>16)bo.h.shift();}
+  }
+  function botFoe(b,e){return e.id!==b.id&&!e.dead&&!(e.tm>=0&&e.tm===teamOf(b.id));}
+  function botCone(b,E,R,half,dmg,sb){
+    E.forEach(function(e){if(!botFoe(b,e))return;var dx=e.x-b.x,dz=e.z-b.z,d=Math.hypot(dx,dz);
+      if(d<=R+0.4&&Math.abs(wrap(Math.atan2(dx,dz)-b.to))<=half&&los(b.x,b.z,e.x,e.z))botHurt(b,e,dmg,sb);});
+  }
+  function botSplash(q,E,skip){
+    if(!q.spl)return;var bo=botById(q.id);
+    E.forEach(function(e){if(e===skip||e.dead||e.id===q.id||(e.tm>=0&&e.tm===q.tm))return;
+      if(Math.hypot(e.x-q.x,e.z-q.z)<=q.spl.r+0.4&&los(q.x,q.z,e.x,e.z))botHurt(bo,e,q.spl.d,true);});
+  }
   function botsFrame(dt){
     if(!BOTS.length)return;
     var E=ents(),i;
@@ -2713,23 +2764,73 @@ body.menu #hud,body.menu #bar,body.menu #touch{display:none}
     for(i=botBalls.length-1;i>=0;i--){
       var q=botBalls[i],px=q.x,pz=q.z;q.t+=dt;var f=Math.min(1,q.t/q.T);q.x=q.ox+(q.tx-q.ox)*f;q.z=q.oz+(q.tz-q.oz)*f;
       var o=obsHit(q.x,1.0,q.z,0.05);
-      if(o){if(o.bld&&o.own)blockHit(o);botBalls.splice(i,1);continue;}
+      if(o){if(o.bld&&o.own)blockHit(o);botSplash(q,E,null);botBalls.splice(i,1);continue;}
       var hit=null;
       for(var j=0;j<E.length&&!hit;j++){var e=E[j];if(e.dead||e.id===q.id||(e.tm>=0&&e.tm===q.tm))continue;
         var ux=q.x-px,uz=q.z-pz,L2=ux*ux+uz*uz,tt=L2>0?Math.max(0,Math.min(1,((e.x-px)*ux+(e.z-pz)*uz)/L2)):0;
         if(Math.hypot(e.x-px-ux*tt,e.z-pz-uz*tt)<HIT_R)hit=e;}
-      if(hit){
-        var bo=botById(q.id);
-        if(hit.id===myPeer)takeDamage(q.dmg,q.id,true);
-        else if(isBotId(hit.id))botDamage(botById(hit.id),q.dmg,q.id);
-        else if(bo){bo.h.push({i:++bo.hid,p:hit.id,d:q.dmg,s:1});if(bo.h.length>16)bo.h.shift();}
-        botBalls.splice(i,1);continue;}
-      if(f>=1)botBalls.splice(i,1);
+      if(hit){botHurt(botById(q.id),hit,q.dmg,true);botSplash(q,E,hit);botBalls.splice(i,1);continue;}
+      if(f>=1){botSplash(q,E,null);botBalls.splice(i,1);}
     }
+  }
+  // aim at a target with the bot's skill: lead and error depend on the level
+  function botAim(b,D,tg,v){
+    var d=Math.hypot(tg.x-b.x,tg.z-b.z),T0=Math.max(0.12,d/v),tx=tg.x+tg.vx*T0*D.lead,tz=tg.z+tg.vz*T0*D.lead;
+    var ang=Math.atan2(tx-b.x,tz-b.z)+(Math.random()-0.5)*2*D.err,dd=Math.hypot(tx-b.x,tz-b.z);
+    return {tx:b.x+Math.sin(ang)*dd,tz:b.z+Math.cos(ang)*dd,ang:ang,dd:dd};
+  }
+  // one flying projectile: shown on every screen (shot entry) and simulated here (hits)
+  function botLaunch(b,ti,tx,tz,v,dmg,spl,kind){
+    var ox=b.x+Math.sin(b.to)*0.5,oz=b.z+Math.cos(b.to)*0.5,T1=Math.max(0.12,Math.hypot(tx-ox,tz-oz)/v);
+    var sh={i:++b.sid,k:kind||"b",ti:ti,ox:r2(ox),oy:kind==="sh"?1.0:kind==="c"?1.3:1.5,oz:r2(oz),tx:r2(tx),tz:r2(tz),v:v};
+    if(kind==="sh")sh.q=0;
+    b.s.push(sh);if(b.s.length>8)b.s.shift();
+    botBalls.push({id:b.id,tm:teamOf(b.id),ox:ox,oz:oz,x:ox,z:oz,tx:tx,tz:tz,t:0,T:T1,dmg:dmg,spl:spl||null});
+  }
+  function botPowder(b,E,ang,L){
+    var ox=b.x+Math.sin(ang)*0.5,oz=b.z+Math.cos(ang)*0.5;
+    var sh={i:++b.sid,k:"p",ox:r2(ox),oz:r2(oz),ux:r2(Math.sin(ang)),uz:r2(Math.cos(ang)),L:r2(L),n:0};
+    b.s.push(sh);if(b.s.length>8)b.s.shift();
+    E.forEach(function(e){if(!botFoe(b,e))return;var dx=e.x-ox,dz=e.z-oz,d=Math.hypot(dx,dz);
+      if(d<=L+0.4&&Math.abs(wrap(Math.atan2(dx,dz)-ang))<=15*Math.PI/180&&los(ox,oz,e.x,e.z))botHurt(b,e,SNOW[4].dmg,true);});
+  }
+  // which spare ball suits the distance: powder and multiball up close, icicles from afar
+  function bscore(t,d){var k=SNOW[t].kind;return k==="powder"?(d<9?3:-4):k==="multi"?(d<11?2:0):k==="icicle"?(d>8?2.5:1):k==="big"?1:0.5;}
+  function botSwapFor(b,d){
+    if(b.hand<0||!b.off.length)return;
+    var best=-1,bs=bscore(b.hand,d)+0.9;
+    b.off.forEach(function(t,i){if(t!==b.hand){var s=bscore(t,d);if(s>bs){bs=s;best=i;}}});
+    if(best<0)return;
+    var A=b.hand,B=b.off.splice(best,1)[0];b.hand=B;b.off.push(A);
+    while(b.off.length>botCap(b,b.off)){   // same rule as for the player: the quicker-forming type is dropped, on a tie the one just put away
+      var drop;if(b.off.indexOf(B)>=0&&b.off.indexOf(A)>=0)drop=SNOW[A].form<=SNOW[B].form?A:B;else drop=b.off[b.off.length-1];
+      b.off.splice(b.off.lastIndexOf(drop),1);
+    }
+  }
+  function botAttack(b,D,d,E){
+    var tg=b.tgt,eq=b.eq,a,t,ti,ix;
+    if(eq===2||eq===4)return;   // blowers work in bursts, see botStep
+    if(eq===3){if(!b.ld||d>17)return;a=botAim(b,D,tg,42);botLaunch(b,0,a.tx,a.tz,42,90,null,"c");b.ld=false;b.cd=D.cd*0.8;return;}
+    if(eq===1){if(!b.ld||d>16)return;a=botAim(b,D,tg,10);botLaunch(b,0,a.tx,a.tz,10,50,{r:2.4,d:34},"sh");b.ld=false;b.cd=D.cd*0.9;return;}
+    if(b.hand<0||d>17)return;
+    botSwapFor(b,d);ti=b.hand;t=SNOW[ti];
+    ix=b.off.indexOf(ti);if(ix<0&&b.off.length)ix=0;b.hand=ix>=0?b.off.splice(ix,1)[0]:-1;   // the next ball comes up, same type first
+    a=botAim(b,D,tg,t.sp);
+    if(t.kind==="powder"){if(d<=SB_R+1)botPowder(b,E,a.ang,Math.min(d,SB_R));}
+    else if(t.kind==="multi")[-0.1745,0,0.1745].forEach(function(o){botLaunch(b,ti,b.x+Math.sin(a.ang+o)*a.dd,b.z+Math.cos(a.ang+o)*a.dd,t.sp,t.dmg,null);});
+    else botLaunch(b,ti,a.tx,a.tz,t.sp,t.dmg,t.kind==="big"?{r:1.8,d:34}:null);
+    b.cd=D.cd*(0.9+Math.random()*0.35)*(b.st.cd/0.5);
+  }
+  // which ball to pack next (the other slot if the first doesn't fit in the off hand)
+  function botPackType(b){
+    var c=Math.random()<0.5?[b.sbs[0],b.sbs[1]]:[b.sbs[1],b.sbs[0]];
+    for(var i=0;i<2;i++){var t=c[i];if(b.hand<0||b.off.length+1<=botCap(b,b.off.concat([t])))return t;}
+    return -1;
   }
   function botStep(b,dt,E){
     var D=DIFF[b.df];
     if(b.dead){if(MS.ph==="play"){b.rt-=dt;if(b.rt<=0)botRespawn(b);}return;}
+    if(MS.mode===2&&b.rg!==Math.min(b.k,LADDER.length-1))botRung(b);   // a knockout: next rung
     b.cd-=dt;b.tt-=dt;b.sw-=dt;b.seen-=dt;
     if(b.tt<=0){
       b.tt=0.3+Math.random()*0.2;var prev=b.tgt;b.tgt=null;var bd=1e9;
@@ -2737,22 +2838,39 @@ body.menu #hud,body.menu #bar,body.menu #touch{display:none}
         if(d<bd&&d<19&&los(b.x,b.z,e.x,e.z)){bd=d;b.tgt=e;}});
       if(b.tgt&&!prev)b.seen=D.react;
     }
-    var mx=0,mz=0,face=null;
+    // packing a ball (or loading the shovel / cannon) takes the real forming time, and slows the bot down
+    var slow=1;
+    if(b.cr>=0){
+      b.cr+=dt;slow=0.35;
+      if(b.cr>=b.cT){
+        if(b.eq===1||b.eq===3)b.ld=true;
+        else if(b.hand<0)b.hand=b.ct;else if(b.off.length+1<=botCap(b,b.off.concat([b.ct])))b.off.push(b.ct);
+        b.cr=-1;
+      }
+    }else if(b.bu<=0){
+      var want=-2;
+      if(b.eq===1||b.eq===3){if(!b.ld)want=-1;}
+      else if(b.eq===0||b.eq===5){
+        if(b.hand<0)want=botPackType(b);                                   // empty: pack at once, even in a fight
+        else if(!b.tgt&&b.off.length<botCap(b,b.off))want=botPackType(b);  // spares only when nobody is around
+      }
+      if(want>-2&&!(want<0&&b.eq!==1&&b.eq!==3)){
+        b.ct=want;b.cr=0;
+        b.cT=(want>=0?SNOW[want].form:BEQLOAD[b.eq])*b.st.form*D.fm*(RU.form?0.75:1);
+      }
+    }
+    var mx=0,mz=0,face=null,hi=11,lo=6;
+    if(b.eq===2){hi=7;lo=3;}else if(b.eq===4){hi=9;lo=4;}else if(b.eq===1){hi=12;lo=5;}
+    else if(b.hand>=0&&(SNOW[b.hand].kind==="powder"||SNOW[b.hand].kind==="multi")){hi=8;lo=4;}
     if(b.tgt&&b.tgt.dead)b.tgt=null;
     if(b.tgt){
       var dx=b.tgt.x-b.x,dz=b.tgt.z-b.z,d=Math.hypot(dx,dz)||1;face=Math.atan2(dx,dz);
       if(b.sw<=0){b.sw=1+Math.random()*1.5;b.str=Math.random()<0.5?-1:1;}
-      if(d>11){mx=dx/d;mz=dz/d;}else if(d<6){mx=-dx/d;mz=-dz/d;}
+      if(d>hi){mx=dx/d;mz=dz/d;}else if(d<lo){mx=-dx/d;mz=-dz/d;}
       mx+=-dz/d*b.str*0.8;mz+=dx/d*b.str*0.8;
-      if(b.cd<=0&&b.seen<=0&&d<17&&Math.abs(wrap(face-b.to))<0.2){
-        var v=16,T0=Math.max(0.12,d/v),tx=b.tgt.x+b.tgt.vx*T0*D.lead,tz=b.tgt.z+b.tgt.vz*T0*D.lead;
-        var ang=Math.atan2(tx-b.x,tz-b.z)+(Math.random()-0.5)*2*D.err,dd=Math.hypot(tx-b.x,tz-b.z);
-        tx=b.x+Math.sin(ang)*dd;tz=b.z+Math.cos(ang)*dd;
-        var ox=b.x+Math.sin(b.to)*0.5,oz=b.z+Math.cos(b.to)*0.5,T1=Math.max(0.12,Math.hypot(tx-ox,tz-oz)/v);
-        var sh={i:++b.sid,k:"b",ti:0,ox:r2(ox),oy:1.5,oz:r2(oz),tx:r2(tx),tz:r2(tz),v:v};b.s.push(sh);if(b.s.length>8)b.s.shift();
-        botBalls.push({id:b.id,tm:teamOf(b.id),ox:ox,oz:oz,x:ox,z:oz,tx:tx,tz:tz,t:0,T:T1,dmg:SNOW[0].dmg});
-        b.cd=D.cd*(0.9+Math.random()*0.35);
-      }
+      var aligned=Math.abs(wrap(face-b.to))<0.2;
+      if(b.cr<0&&b.cd<=0&&b.seen<=0&&aligned)botAttack(b,D,d,E);
+      if((b.eq===2||b.eq===4)&&b.bu<=0&&b.cr<0){b.bc-=dt;if(b.bc<=0&&b.seen<=0&&aligned&&d<(b.eq===2?LEAF_R:SB_R)-1){b.bu=1.4+Math.random()*0.8;b.bt=0;}}
     }else{
       // no one in sight: go for the objective, or look for the nearest enemy
       var gx=null,gz=null;
@@ -2767,8 +2885,16 @@ body.menu #hud,body.menu #bar,body.menu #touch{display:none}
       }
       var gdx=gx-b.x,gdz=gz-b.z,gd=Math.hypot(gdx,gdz);if(gd>0.8){mx=gdx/gd;mz=gdz/gd;}
     }
+    // blower burst: damages everything in its cone every 0.25 s
+    b.bl=0;b.sp2=0;
+    if(b.bu>0){
+      b.bu-=dt;b.bt-=dt;slow=Math.min(slow,0.7);
+      if(b.eq===2)b.bl=1;else b.sp2=1;
+      if(b.bt<=0){b.bt=0.25;if(b.eq===2)botCone(b,E,LEAF_R,LEAF_HALF*1.5,9,false);else botCone(b,E,SB_R,SB_HALF*1.5,11,false);}
+      if(b.bu<=0)b.bc=2+Math.random()*1.5;
+    }
     var m=Math.hypot(mx,mz);if(m>1){mx/=m;mz/=m;}
-    var k=1-Math.exp(-7*dt),sp=D.spd*(b.tgt?1:0.85),px0=b.x,pz0=b.z;
+    var k=1-Math.exp(-7*dt),sp=D.spd*b.st.spd*(b.tgt?1:0.85)*slow,px0=b.x,pz0=b.z;
     b.vx+=(mx*sp-b.vx)*k;b.vz+=(mz*sp-b.vz)*k;
     b.x=Math.max(-MAP+0.6,Math.min(MAP-0.6,b.x+b.vx*dt));b.z=Math.max(-MAP+0.6,Math.min(MAP-0.6,b.z+b.vz*dt));
     for(var it=0;it<2;it++)for(var oi=0;oi<OBS.length;oi++){var o=OBS[oi],ox2=b.x-o.x,oz2=b.z-o.z,od=Math.hypot(ox2,oz2),om=o.r+0.45;if(od<om&&od>1e-4){b.x=o.x+ox2/od*om;b.z=o.z+oz2/od*om;}}
@@ -2779,8 +2905,9 @@ body.menu #hud,body.menu #bar,body.menu #touch{display:none}
     var dh=wrap(b.hi-b.to);if(Math.abs(dh)>TWIST)b.hi=wrap(b.to+Math.sign(dh)*TWIST);
   }
   function botsOut(){
-    return BOTS.map(function(b){return {id:b.id,n:b.n,l:b.l,x:r2(b.x),z:r2(b.z),vx:r2(b.dead?0:b.vx),vz:r2(b.dead?0:b.vz),hi:r2(wrap(b.hi)),to:r2(wrap(b.to)),hp:Math.round(b.hp),mh:b.mh,
-      dead:b.dead?1:0,ds:b.ds,by:b.by,k:b.k,s:b.s.slice(),h:b.h.slice(),eq:0,hd:0,tr:0,kb:0,bl:0,sp:0,cy:0,dq:null};});
+    return BOTS.map(function(b){return {id:b.id,n:b.n,l:b.l.slice(),x:r2(b.x),z:r2(b.z),vx:r2(b.dead?0:b.vx),vz:r2(b.dead?0:b.vz),hi:r2(wrap(b.hi)),to:r2(wrap(b.to)),hp:Math.round(b.hp),mh:b.mh,
+      dead:b.dead?1:0,ds:b.ds,by:b.by,k:b.k,s:b.s.slice(),h:b.h.slice(),eq:b.eq,hd:b.hand,tr:0,kb:0,bl:b.bl,sp:b.sp2,cy:r2(wrap(b.to)),dq:null,
+      pk:b.cr>=0&&b.ct>=0?b.ct:-1,pp:b.cr>=0?r2(Math.min(1,b.cr/b.cT)):0};});
   }
   // what guests (and the host) show: the host's bots as pseudo-players
   function botPeers(list){
