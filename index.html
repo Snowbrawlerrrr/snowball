@@ -561,7 +561,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function render(){
     mp.textContent="";mp.classList.remove("wide");plEl=null;msgEl=null;ruEl=null;cfgEl=null;custEl.classList.add("off");
     if(mode==="title"){
-      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-e (lighter network traffic)",mp);
+      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-f (phone controls)",mp);
       btn("Create game",createGame,1);btn("Join game",function(){go("join");});btn("Customise character",function(){go("custom");});
     }else if(mode==="join"){
       h("h1","","Join a game",mp);h("p","sub","Enter the 4 digit lobby code.",mp);
@@ -3192,6 +3192,114 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     return c;
   }
 
+  // ======== phone and tablet controls (Brawl Stars style) ========
+  // left thumb: a movement stick that appears wherever you put your thumb on the left side
+  // right thumb: an aim stick; drag to aim, let go to throw. A quick tap throws at the nearest enemy.
+  //   Blowers keep blowing while you hold the stick.
+  // buttons in an arc around the aim stick: pack slot 1 / slot 2, swap, drop or pick up, build
+  var TC={ui:false,last:"",mx:0,mz:0,ax:0,az:1,ad:4,aiming:false,mv:null,am:null,pulse:0,leaveT:0};
+  (function(){
+    var css=document.createElement("style");
+    css.textContent=
+      "#tc{position:absolute;inset:0;z-index:2;display:none;touch-action:none;-webkit-user-select:none;user-select:none}"+
+      "body.tcui.ingame #tc{display:block}body.tcui #touch,body.tcui #hud{display:none!important}"+
+      ".tstk{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(20,17,15,.22);border:3px solid rgba(255,255,255,.55);pointer-events:none;box-sizing:border-box}"+
+      ".tstk i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.85);border:3px solid #14110f;box-sizing:border-box}"+
+      ".tstk.aim{border-color:rgba(255,214,90,.8)}.tstk.aim i{background:#ffd65a}"+
+      ".tstk.idle{opacity:.45}"+
+      ".tbtn{position:absolute;width:58px;height:58px;margin:0 -29px -29px 0;border-radius:50%;border:3px solid #14110f;background:rgba(20,17,15,.4);color:#fff;"+
+        "font:20px 'Lilita One','Arial Rounded MT Bold',ui-rounded,system-ui,sans-serif;text-shadow:0 2px 0 #14110f;display:flex;align-items:center;justify-content:center;padding:0;touch-action:none;box-sizing:border-box}"+
+      ".tbtn:active,.tbtn.on{background:rgba(255,214,90,.55)}.tbtn.hide{display:none}"+
+      ".tbtn .sbd{width:24px;height:24px;border-radius:50%;border:2px solid #14110f;display:block;position:relative}"+
+      ".tbtn .sbd b{position:absolute;right:-12px;bottom:-12px;font-size:15px}"+
+      "#tlv{position:absolute;left:10px;top:10px;width:40px;height:40px;margin:0;font-size:18px}"+
+      "#trot{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,17,15,.55);color:#fff;font:22px 'Lilita One',ui-rounded,system-ui,sans-serif;text-shadow:0 2px 0 #14110f;pointer-events:none}"+
+      "@media (orientation:portrait){body.tcui.ingame #trot{display:flex}}"+
+      // less text on small screens
+      "body.tcui #bar{left:58px;top:10px;gap:3px}body.tcui #ammo{font-size:14px}body.tcui #hpw{width:150px!important}"+
+      "body.tcui #codehud{font-size:12px;line-height:1.25;top:8px;right:10px;max-width:30%}"+
+      "body.tcui #mhud{font-size:14px;top:6px}body.tcui #toast{top:auto;bottom:150px;left:50%;transform:translateX(-50%);align-items:center}"+
+      "body.tcui #toast div{font-size:14px}body.tcui #big{font-size:24px}";
+    document.head.appendChild(css);
+    var root=document.createElement("div");root.id="tc";
+    root.innerHTML='<div class="tstk idle" id="tmv"><i></i></div><div class="tstk aim idle" id="tam"><i></i></div>'+
+      '<button class="tbtn" id="tp1" aria-label="Pack slot 1"><span class="sbd"><b>1</b></span></button>'+
+      '<button class="tbtn" id="tp2" aria-label="Pack slot 2"><span class="sbd"><b>2</b></span></button>'+
+      '<button class="tbtn" id="tsw" aria-label="Swap">\u21c4</button>'+
+      '<button class="tbtn" id="tdr" aria-label="Drop or pick up">\u2913</button>'+
+      '<button class="tbtn hide" id="tbd" aria-label="Build">\u25a6</button>'+
+      '<button class="tbtn" id="tlv" aria-label="Leave">\u2715</button><div id="trot">Turn your phone sideways</div>';
+    document.body.appendChild(root);
+    var mvEl=root.querySelector("#tmv"),amEl=root.querySelector("#tam"),R=60,DEAD=14;
+    // aim stick home and the button arc around it (distances from the bottom-right corner)
+    var AX=118,AY=104;
+    function place(id,deg,rad){var b=root.querySelector(id),t=deg*Math.PI/180;b.style.right=(AX-Math.cos(t)*rad)+"px";b.style.bottom=(AY+Math.sin(t)*rad)+"px";}
+    place("#tp1",62,112);place("#tp2",108,112);place("#tsw",152,112);place("#tdr",192,108);place("#tbd",30,92);
+    function home(){
+      var r=root.getBoundingClientRect();
+      amEl.style.left=(r.width-AX)+"px";amEl.style.top=(r.height-AY)+"px";
+      mvEl.style.left="96px";mvEl.style.top=(r.height-96)+"px";
+    }
+    function knob(el,dx,dy){el.firstChild.style.transform="translate("+dx+"px,"+dy+"px)";}
+    function on(){if(!TC.ui){TC.ui=true;document.body.classList.add("tcui");home();}}
+    if(window.matchMedia&&matchMedia("(hover:none) and (pointer:coarse)").matches)on();
+    window.addEventListener("pointerdown",function(e){if(e.pointerType==="touch"){on();TC.last="t";}},true);
+    window.addEventListener("pointermove",function(e){if(e.pointerType==="mouse")TC.last="m";},true);   // a mouse takes over aiming again
+    if(TC.ui)TC.last="t";
+    window.addEventListener("resize",function(){if(TC.ui)home();});
+    function stickVec(s,e){var dx=e.clientX-s.x,dy=e.clientY-s.y,d=Math.hypot(dx,dy);if(d>R){dx*=R/d;dy*=R/d;}return {dx:dx,dy:dy,d:Math.min(d,R)};}
+    function holdEq(){var t=eqCarry();return t===2||t===4;}
+    function nearestFoe(){
+      var best=null,bd=17,mt=typeof myTeam==="function"?myTeam():-1;
+      for(var k in avs){var a=avs[k];if(!a||a.dead)continue;if(mt>=0&&teamOf(k)===mt)continue;
+        var d=Math.hypot(a.nx-P.x,a.nz-P.z);if(d<bd){bd=d;best=a;}}
+      return best?{x:(best.nx-P.x)/(bd||1),z:(best.nz-P.z)/(bd||1),d:Math.max(2,bd)}:null;
+    }
+    function fire(){audio();firing=true;throwBall();TC.pulse=0.15;}
+    root.addEventListener("pointerdown",function(e){
+      if(e.target.closest&&e.target.closest(".tbtn"))return;
+      e.preventDefault();audio();
+      var r=root.getBoundingClientRect(),x=e.clientX-r.left;
+      if(x<r.width*0.45){if(TC.mv)return;TC.mv={id:e.pointerId,x:e.clientX,y:e.clientY};mvEl.style.left=x+"px";mvEl.style.top=(e.clientY-r.top)+"px";mvEl.classList.remove("idle");knob(mvEl,0,0);}
+      else{if(TC.am)return;TC.am={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};amEl.style.left=x+"px";amEl.style.top=(e.clientY-r.top)+"px";amEl.classList.remove("idle");knob(amEl,0,0);}
+      try{root.setPointerCapture(e.pointerId);}catch(er){}
+    });
+    root.addEventListener("pointermove",function(e){
+      if(TC.mv&&e.pointerId===TC.mv.id){var v=stickVec(TC.mv,e);knob(mvEl,v.dx,v.dy);if(v.d<6){TC.mx=TC.mz=0;}else{TC.mx=v.dx/R;TC.mz=v.dy/R;}}
+      else if(TC.am&&e.pointerId===TC.am.id){var a=stickVec(TC.am,e);knob(amEl,a.dx,a.dy);
+        if(a.d>=DEAD){TC.am.moved=true;TC.aiming=true;TC.ax=a.dx/a.d;TC.az=a.dy/a.d;TC.ad=2+Math.min(1,(a.d-DEAD)/(R-DEAD))*14;if(holdEq())firing=true;}
+        else if(TC.am.moved){TC.aiming=false;if(holdEq())firing=false;}}   // back to the middle: cancel
+    });
+    function end(e){
+      if(TC.mv&&e.pointerId===TC.mv.id){TC.mv=null;TC.mx=TC.mz=0;mvEl.classList.add("idle");home();knob(mvEl,0,0);}
+      else if(TC.am&&e.pointerId===TC.am.id){
+        var s=TC.am;TC.am=null;amEl.classList.add("idle");home();knob(amEl,0,0);
+        if(holdEq()){firing=false;TC.aiming=false;return;}
+        if(TC.aiming)fire();                                                    // let go after aiming: throw that way
+        else if(!s.moved&&e.type==="pointerup"){var f=nearestFoe();if(f){TC.ax=f.x;TC.az=f.z;TC.ad=f.d;}fire();}   // quick tap: auto-aim
+        TC.aiming=false;
+      }
+    }
+    root.addEventListener("pointerup",end);root.addEventListener("pointercancel",end);
+    function btn(id,fn){var b=root.querySelector(id);b.addEventListener("pointerdown",function(e){e.preventDefault();e.stopPropagation();audio();if(inGame)fn(b);});}
+    btn("#tp1",function(){startCraft();});btn("#tp2",function(){startCraft(1);});
+    btn("#tsw",function(){swapSb();});btn("#tdr",function(){eqToggle();});btn("#tbd",function(){buildBlock();});
+    btn("#tlv",function(){if(time-TC.leaveT<2.5){backToTitle();return;}TC.leaveT=time;toast("Tap \u2715 again to leave");});
+    // keep the slot buttons showing the colour of the ball they pack, and Build only when the rule is on
+    var lastSig="";
+    TC.frame=function(dt){
+      if(!TC.ui)return;
+      document.body.classList.toggle("ingame",!!inGame);
+      if(TC.pulse>0){TC.pulse-=dt;if(TC.pulse<=0&&!TC.am)firing=false;}
+      if(!inGame)return;
+      if(!TC.aiming&&(TC.mx||TC.mz)&&!TC.am){var m=Math.hypot(TC.mx,TC.mz);TC.ax=TC.mx/m;TC.az=TC.mz/m;TC.ad=4;}   // face where you walk
+      var sig=sbSlots.join(",")+"|"+(RU&&RU.bld?1:0);
+      if(sig!==lastSig){lastSig=sig;
+        [0,1].forEach(function(i){var c=SNOW[sbSlots[i]].c,el=root.querySelector(i?"#tp2 .sbd":"#tp1 .sbd");el.style.background="#"+("00000"+c.toString(16)).slice(-6);});
+        root.querySelector("#tbd").classList.toggle("hide",!(RU&&RU.bld));}
+    };
+  })();
+
   function matchFrames(dt){blocksFrame(dt);tugVisual(dt);mhudFrame(dt);ovlFrame(dt);selfRingFrame();}
   var selfRing=new T.Mesh(new T.RingGeometry(0.6,0.8,28),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.85,depthWrite:false}));
   selfRing.rotation.x=-Math.PI/2;selfRing.visible=false;scene.add(selfRing);
@@ -3201,11 +3309,12 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   applyLook();showAmmo();go("title");
 
   function update(dt){
-    time+=dt;padPoll();
+    time+=dt;padPoll();if(TC&&TC.frame)TC.frame(dt);
     // aim point on the ground under the cursor, or along the right stick
     ray.setFromCamera(new T.Vector2(mouse.x,mouse.y),camera);
     if(ray.ray.intersectPlane(plane,hit))aim.copy(hit);
     if(inGame&&pad.on&&!pad.mouse&&pad.aimDir)aim.set(P.x+pad.aimDir.x*pad.aimD,0,P.z+pad.aimDir.z*pad.aimD);
+    if(inGame&&TC&&TC.ui&&TC.last==="t")aim.set(P.x+TC.ax*TC.ad,0,P.z+TC.az*TC.ad);
     if(!inGame)aim.set(P.x+Math.sin(mouse.x*0.7)*4,0,P.z+Math.cos(mouse.x*0.7)*4);
     ring.visible=inGame;ring.position.set(aim.x,0.03,aim.z);
     // movement input (screen-up is -z)
@@ -3213,6 +3322,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     if(keys.KeyA||keys.ArrowLeft)ix--;if(keys.KeyD||keys.ArrowRight)ix++;
     if(keys.KeyW||keys.ArrowUp)iz--;if(keys.KeyS||keys.ArrowDown)iz++;
     if(!ix&&!iz&&pad.on&&(pad.mx||pad.mz)){ix=pad.mx;iz=pad.mz;}   // left stick, analog
+    if(!ix&&!iz&&TC&&(TC.mx||TC.mz)){ix=TC.mx;iz=TC.mz;}   // touch stick
     if(!ix&&!iz&&touching){
       var tx=aim.x-P.x,tz=aim.z-P.z,d=Math.hypot(tx,tz);
       if(d>0.7){ix=tx/d;iz=tz/d;}
