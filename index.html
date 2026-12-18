@@ -561,7 +561,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function render(){
     mp.textContent="";mp.classList.remove("wide");plEl=null;msgEl=null;ruEl=null;cfgEl=null;custEl.classList.add("off");
     if(mode==="title"){
-      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-g (phone controls)",mp);
+      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-h (phone controls)",mp);
       btn("Create game",createGame,1);btn("Join game",function(){go("join");});btn("Customise character",function(){go("custom");});
     }else if(mode==="join"){
       h("h1","","Join a game",mp);h("p","sub","Enter the 4 digit lobby code.",mp);
@@ -3220,12 +3220,15 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
       "body.tcui #codehud{font-size:12px;line-height:1.25;top:8px;right:10px;max-width:30%}"+
       "body.tcui #mhud{font-size:14px;top:6px}body.tcui #toast{top:auto;bottom:150px;left:50%;transform:translateX(-50%);align-items:center}"+
       "body.tcui #toast div{font-size:14px}body.tcui #big{font-size:24px}";
-    css.textContent+="html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}canvas{touch-action:none}";
+    css.textContent+="html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}canvas,#tc,#tc *{touch-action:none}input,textarea{-webkit-user-select:text;user-select:text}";
     document.head.appendChild(css);
     // no zooming by double tap or pinch (Safari ignores the viewport setting, so block the gestures too)
     var lastEnd=0;
-    document.addEventListener("touchend",function(e){var now=Date.now(),t=e.target;
-      if(now-lastEnd<350&&!(t&&t.closest&&t.closest("input,select,textarea,button,a,label,.tile,[role=button]")))e.preventDefault();lastEnd=now;},{passive:false});
+    // a second tap within 350 ms is what Safari turns into a zoom: cancel it, and press the button ourselves instead
+    document.addEventListener("touchend",function(e){var now=Date.now(),t=e.target&&e.target.closest?e.target:null;
+      if(now-lastEnd<350&&!(t&&t.closest("input,select,textarea"))){
+        e.preventDefault();var b=t&&t.closest("button,a,label,.tile,[role=button]");if(b&&!b.closest("#tc"))b.click();}
+      lastEnd=now;},{passive:false});
     document.addEventListener("dblclick",function(e){e.preventDefault();},{passive:false});
     ["gesturestart","gesturechange"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault();},{passive:false});});
     document.addEventListener("touchmove",function(e){if(e.touches&&e.touches.length>1)e.preventDefault();},{passive:false});
@@ -3238,6 +3241,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
       '<button class="tbtn hide" id="tbd" aria-label="Build">\u25a6</button>'+
       '<button class="tbtn" id="tlv" aria-label="Leave">\u2715</button><div id="trot">Turn your phone sideways</div>';
     document.body.appendChild(root);
+    root.addEventListener("touchstart",function(e){e.preventDefault();},{passive:false});   // the game controls never zoom, scroll or select
     var mvEl=root.querySelector("#tmv"),amEl=root.querySelector("#tam"),R=60,DEAD=14;
     // aim stick home and the button arc around it (distances from the bottom-right corner)
     var AX=118,AY=104;
