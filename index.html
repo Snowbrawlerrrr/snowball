@@ -88,7 +88,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
 </head>
 <body class="menu">
 <div id="hud"><kbd>WASD</kbd> move &nbsp; <kbd>Shift</kbd> walk &nbsp; <kbd>Mouse</kbd> aim &nbsp; <kbd>Click</kbd> throw / use<br><kbd>E</kbd> <kbd>R</kbd> pack &nbsp; <kbd>Q</kbd> swap &nbsp; <kbd>F</kbd> drop / pick up &nbsp; <kbd>B</kbd> build (if on) &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>Esc</kbd> leave<br>Controller: <kbd>L stick</kbd> move &nbsp; <kbd>R stick</kbd> aim &nbsp; <kbd>R2</kbd> throw / use &nbsp; <kbd>R1</kbd> <kbd>L1</kbd> pack &nbsp; <kbd>&#9651;</kbd> swap &nbsp; <kbd>&#9675;</kbd> drop / pick up &nbsp; <kbd>L2</kbd> walk</div>
-<div id="bar"><div id="hpw" class="off"><b id="hpb"></b><span id="hpt">100</span></div><span id="ammo"></span></div>
+<div id="bar"><div id="hpw" class="off"><b id="hpb"></b><span id="hpt">100</span></div><span id="ammo"></span><span id="buffs"></span></div>
 <div id="touch"><button id="mk">Pack 1</button><button id="mk2">Pack 2</button><button id="sw">Swap</button><button id="dr">Drop</button><button id="bd">Build</button><button id="th">Throw</button></div>
 <div id="menu"><div id="mp"></div></div>
 <div id="cust" class="off"></div>
@@ -490,7 +490,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   var ST={hp:100,spd:1,form:1,cd:0.5,offAdd:0,noOff:false,fov:0,quiet:false};
   // balancing rules to try out: the host ticks them in the lobby, everyone in the lobby plays with them
   var RULES=[["intr","Snowball hits interrupt equipment"],["form","Snowballs form 25% faster"],["fast","10% faster without equipment"],
-    ["load","Start with snowballs: full hands at every spawn"],["chill","Snowball hits slow by 25% for 0.6 s"],["spd","Thrown snowballs fly 20% faster"],["bld","Snow blocks: press B to build one (max 3, 4 hits each)"]];
+    ["load","Start with snowballs: full hands at every spawn"],["chill","Snowball hits slow by 25% for 0.6 s"],["spd","Thrown snowballs fly 20% faster"],["bld","Snow blocks: press B to build one (max 3, 4 hits each)"],["nosanta","No Santa gifts"]];
   var RU={},ruEl=null,chillT=0,jamT=0;RULES.forEach(function(r){RU[r[0]]=0;});
   try{var ruS=JSON.parse(localStorage.getItem("sbbRules")||"null");if(ruS&&typeof ruS==="object")RULES.forEach(function(r){RU[r[0]]=ruS[r[0]]?1:0;});}catch(e){}
   function ruBits(){var n=0;RULES.forEach(function(r,i){if(RU[r[0]])n|=1<<i;});return n;}
@@ -561,7 +561,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function render(){
     mp.textContent="";mp.classList.remove("wide");plEl=null;msgEl=null;ruEl=null;cfgEl=null;custEl.classList.add("off");
     if(mode==="title"){
-      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-i (balancing)",mp);
+      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-j (Santa gifts)",mp);
       btn("Create game",createGame,1);btn("Join game",function(){go("join");});btn("Customise character",function(){go("custom");});
     }else if(mode==="join"){
       h("h1","","Join a game",mp);h("p","sub","Enter the 4 digit lobby code.",mp);
@@ -1029,7 +1029,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     if(eqActive()){if(slot!==1)eqLoad();else crunch(0.12,1,1.6);return;}
     var t=sbSlots[slot===1?1:0];
     if(hand!==null&&off.length+1>offCap(off.concat([t]))){crunch(0.12,1,1.6);return;}
-    craftType=t;CRAFT=SNOW[t].form*ST.form*(RU.form?0.75:1);craft=0;setHeld(t);crunch(0.4,6,0.7);
+    craftType=t;CRAFT=SNOW[t].form*ST.form*(RU.form?0.75:1)*(BUF.warm>0?1/1.5:1);craft=0;setHeld(t);crunch(0.4,6,0.7);
   }
   function finishCraft(){
     if(eqActive()){craft=-1;if(eqT===2&&eqMd===1)tubeN=Math.min(5,tubeN+1);else eqLoaded=true;showAmmo();plop(0.4,1.2);return;}
@@ -1060,6 +1060,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     balls.push({m:m,sh:sh,x:sx,z:sz,y0:y0,vx:(tx-sx)/T2,vz:(tz-sz)/T2,vy:(-y0+0.5*g*T2*T2)/T2,g:g,T:T2,t:0,tx:tx,tz:tz,ti:ti,ice:t.kind==="icicle"});
     balls[balls.length-1].eqs=!!eqs;
     if(t.kind==="big")balls[balls.length-1].hit=function(x,z){impact(x,z,ti);bigSplash(x,z,null,!eqs);};
+    crackerHook(balls[balls.length-1]);
     netShot({k:"b",ti:ti,ox:sx,oy:y0,oz:sz,tx:tx,tz:tz,v:sp});
   }
   function launch(ti,ux,uz,L,a){
@@ -1227,6 +1228,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     var m=ST.spd*(1-eqSlow());
     if(RU.fast&&inGame&&!eqActive())m*=1.1;
     if(chillT>0)m*=0.75;
+    if(BUF.ski>0)m*=1.1;if(BUF.coal>0)m*=0.8;
     return m;
   }
   // spawn loaded: a ready ball and a full off hand of your first snowball type
@@ -1750,9 +1752,9 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function eqToggle(){if(!inGame||!eqT||dead)return;if(eqHeld)eqDropNow();else if(eqNear())eqPick();else crunch(0.12,1,1.6);}
   function eqLoad(){
     var t=eqT;
-    if(t===2&&eqMd===1){if(tubeN>=5){crunch(0.12,1,1.6);return;}craftType=1;CRAFT=SNOW[1].form*ST.form;craft=0;crunch(0.35,5,0.8);return;}   // tennis ball tube
+    if(t===2&&eqMd===1){if(tubeN>=5){crunch(0.12,1,1.6);return;}craftType=1;CRAFT=SNOW[1].form*ST.form*(BUF.warm>0?1/1.5:1);craft=0;crunch(0.35,5,0.8);return;}   // tennis ball tube
     if(!EQS[t].form||eqLoaded){crunch(0.12,1,1.6);return;}
-    craftType=0;CRAFT=EQS[t].form*(t===1&&eqMd===2?1.45:1)*ST.form;craft=0;crunch(0.4,6,0.7);
+    craftType=0;CRAFT=EQS[t].form*(t===1&&eqMd===2?1.45:1)*ST.form*(BUF.warm>0?1/1.5:1);craft=0;crunch(0.4,6,0.7);
   }
   function eqPress(){
     if(cd>0||craft>=0)return;treeExit();
@@ -1769,6 +1771,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     var T2=Math.max(0.12,Math.hypot(tx-ox,tz-oz)/sp),sh=new T.Mesh(shadow.geometry,shadow.material);
     sh.rotation.x=-Math.PI/2;sh.scale.setScalar(shs);m.position.set(ox,oy,oz);scene.add(m);scene.add(sh);
     balls.push({m:m,sh:sh,x:ox,z:oz,y0:oy,vx:(tx-ox)/T2,vz:(tz-oz)/T2,vy:(-oy+0.5*g*T2*T2)/T2,g:g,T:T2,t:0,tx:tx,tz:tz,hit:hit,spin:spin});
+    crackerHook(balls[balls.length-1]);
   }
   function shovelThrow(){
     eqLoaded=false;cd=0.6;swing=0;var a=aimDir(),L=Math.max(3,Math.min(a.d,24)),sp=eqMd===2?17:10,yaw=Math.atan2(a.x,a.z);
@@ -2468,6 +2471,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   }
   // somebody else threw something: replay it here
   function spawnShot(a,s){
+    if(s&&s.k==="x"){crackerFx(n2(s.ox,0,-MAP-5,MAP+5),n2(s.oz,0,-MAP-5,MAP+5));return;}   // a Christmas cracker going off
     var L=MAP+5,ox=n2(s.ox,a.x,-L,L),oy=n2(s.oy,1.5,0,4),oz=n2(s.oz,a.z,-L,L),tx=n2(s.tx,ox,-L,L),tz=n2(s.tz,oz,-L,L),from=a.id,m;
     a.thr=0;var vis=canSee(ox,oz);
     if(s.k==="b"){
@@ -2560,7 +2564,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     c.hand.scale.setScalar(a.pk>=0?0.35+0.65*a.pp:1);
     if(a.eqM&&a.neq===4){a.eqM.position.y=-bob/0.85;animSB(a.eqM,dt,sp>0.5,dot,wrap(a.cy-a.hi));}
     // can you see them?
-    var vis=!a.dead&&canSee(a.x,a.z);
+    var vis=!a.dead&&(canSee(a.x,a.z)||giftBells()&&!(myTeam()>=0&&teamOf(a.id)===myTeam()));   // sleigh bells show every enemy
     // disguised as a tree: you see a tree, not them
     if(a.tr&&!a.treeM){a.treeM=mkPine(0.95).g;a.treeM.rotation.y=hash(a.x*7+a.z)*6.28;scene.add(a.treeM);}
     if(!a.tr&&a.treeM){scene.remove(a.treeM);a.treeM=null;}
@@ -2839,7 +2843,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function botRespawn(b){
     var s=spawnSpot(teamOf(b.id));b.x=s.x;b.z=s.z;b.vx=b.vz=0;
     if(MS.mode===2)botRung(b);else{botRoll(b);botStats(b);botGear(b,!!RU.load);}
-    b.mh=DIFF[b.df].hp+b.st.hp;b.hp=b.mh;b.dead=false;b.cd=1+Math.random();b.tgt=null;b.seen=0;b.wt=0;
+    b.mh=DIFF[b.df].hp+b.st.hp;b.hp=b.mh;b.dead=false;b.bf={};b.cd=1+Math.random();b.tgt=null;b.seen=0;b.wt=0;
   }
   function botDamage(b,d,by){
     if(!b||b.dead||!MS||MS.ph!=="play")return;
@@ -2862,6 +2866,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   }
   function botSplash(q,E,skip){
     if(!q.spl)return;var bo=botById(q.id);
+    if(q.spl.x&&bo){bo.s.push({i:++bo.sid,k:"x",ox:r2(q.x),oz:r2(q.z)});if(bo.s.length>8)bo.s.shift();}
     E.forEach(function(e){if(e===skip||e.dead||e.id===q.id||(e.tm>=0&&e.tm===q.tm))return;
       if(Math.hypot(e.x-q.x,e.z-q.z)<=q.spl.r+0.4&&los(q.x,q.z,e.x,e.z))botHurt(bo,e,q.spl.d,true);});
   }
@@ -2889,6 +2894,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   }
   // one flying projectile: shown on every screen (shot entry) and simulated here (hits)
   function botLaunch(b,ti,tx,tz,v,dmg,spl,kind){
+    if(b.bf&&b.bf.crk&&(!kind||kind==="b")){b.bf.crk=0;spl={r:3,d:40,x:1};}
     var ox=b.x+Math.sin(b.to)*0.5,oz=b.z+Math.cos(b.to)*0.5,T1=Math.max(0.12,Math.hypot(tx-ox,tz-oz)/v);
     var sh={i:++b.sid,k:kind||"b",ti:ti,ox:r2(ox),oy:kind==="sh"?1.0:kind==="c"?1.3:1.5,oz:r2(oz),tx:r2(tx),tz:r2(tz),v:v};
     if(kind==="sh")sh.q=0;
@@ -2939,11 +2945,11 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     var D=DIFF[b.df];
     if(b.dead){if(MS.ph==="play"){b.rt-=dt;if(b.rt<=0)botRespawn(b);}return;}
     if(MS.mode===2&&b.rg!==Math.min(b.k,LADDER.length-1))botRung(b);   // a knockout: next rung
-    b.cd-=dt;b.tt-=dt;b.sw-=dt;b.seen-=dt;
+    b.cd-=dt;b.tt-=dt;b.sw-=dt;b.seen-=dt;botBuffs(b,dt);
     if(b.tt<=0){
       b.tt=0.3+Math.random()*0.2;var prev=b.tgt;b.tgt=null;var bd=1e9;
       E.forEach(function(e){if(e.id===b.id||e.dead||(e.tm>=0&&e.tm===teamOf(b.id)))return;var d=Math.hypot(e.x-b.x,e.z-b.z);
-        if(d<bd&&d<19&&los(b.x,b.z,e.x,e.z)){bd=d;b.tgt=e;}});
+        if(d<bd&&d<19*(bbf(b,"gog")?1.15:1)&&(bbf(b,"bell")||los(b.x,b.z,e.x,e.z))){bd=d;b.tgt=e;}});
       if(b.tgt&&!prev)b.seen=D.react;
     }
     // packing a ball (or loading the shovel / cannon) takes the real forming time, and slows the bot down
@@ -2964,7 +2970,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
       }
       if(want>-2&&!(want<0&&b.eq!==1&&b.eq!==3)){
         b.ct=want;b.cr=0;
-        b.cT=(want>=0?SNOW[want].form:BEQLOAD[b.eq])*b.st.form*D.fm*(RU.form?0.75:1);
+        b.cT=(want>=0?SNOW[want].form:BEQLOAD[b.eq])*b.st.form*D.fm*(RU.form?0.75:1)*(bbf(b,"warm")?1/1.5:1);
       }
     }
     var mx=0,mz=0,face=null,hi=11,lo=6;
@@ -2991,6 +2997,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
           else{b.wx=(Math.random()*2-1)*(MAP-4);b.wz=(Math.random()*2-1)*(MAP-4);}}
         gx=b.wx;gz=b.wz;
       }
+      var gg=giftNear(b.x,b.z,14);if(gg){gx=gg.x;gz=gg.z;}   // a gift nearby: go get it
       var gdx=gx-b.x,gdz=gz-b.z,gd=Math.hypot(gdx,gdz);if(gd>0.8){mx=gdx/gd;mz=gdz/gd;}
     }
     // blower burst: damages everything in its cone every 0.25 s
@@ -3002,7 +3009,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
       if(b.bu<=0)b.bc=2+Math.random()*1.5;
     }
     var m=Math.hypot(mx,mz);if(m>1){mx/=m;mz/=m;}
-    var k=1-Math.exp(-7*dt),sp=D.spd*b.st.spd*(b.tgt?1:0.85)*slow,px0=b.x,pz0=b.z;
+    var k=1-Math.exp(-7*dt),sp=D.spd*b.st.spd*(b.tgt?1:0.85)*slow*(bbf(b,"ski")?1.1:1)*(bbf(b,"coal")?0.8:1),px0=b.x,pz0=b.z;
     b.vx+=(mx*sp-b.vx)*k;b.vz+=(mz*sp-b.vz)*k;
     b.x=Math.max(-MAP+0.6,Math.min(MAP-0.6,b.x+b.vx*dt));b.z=Math.max(-MAP+0.6,Math.min(MAP-0.6,b.z+b.vz*dt));
     for(var it=0;it<2;it++)for(var oi=0;oi<OBS.length;oi++){var o=OBS[oi],ox2=b.x-o.x,oz2=b.z-o.z,od=Math.hypot(ox2,oz2),om=o.r+0.45;if(od<om&&od>1e-4){b.x=o.x+ox2/od*om;b.z=o.z+oz2/od*om;}}
@@ -3312,7 +3319,179 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     };
   })();
 
-  function matchFrames(dt){blocksFrame(dt);tugVisual(dt);mhudFrame(dt);ovlFrame(dt);selfRingFrame();}
+  // ======== Santa's gifts ========
+  // About once a minute Santa flies over (sleigh bells, his shadow sweeps the snow) and drops a gift. Gifts land mostly
+  // near the middle of the map, blink for their last 10 s and vanish after 45 s. Walk over one to open it.
+  // The host decides everything (when, where, who got it) and shares it as the slow presence key "gf"; a guest who
+  // reaches a gift asks for it with "gc" and gets the effect once the host lists the award.
+  var GIFT=[
+    {n:"Hot chocolate",ic:"\u2615",txt:"+40 HP",w:3},
+    {n:"Ski goggles",ic:"\ud83e\udd7d",txt:"see 15% further for 30 s",w:3,b:"gog",dur:30},
+    {n:"Ski",ic:"\ud83c\udfbf",txt:"10% faster for 30 s",w:3,b:"ski",dur:30},
+    {n:"Hand warmers",ic:"\ud83d\udd25",txt:"pack 50% faster for 30 s",w:3,b:"warm",dur:30},
+    {n:"Sleigh bells",ic:"\ud83d\udd14",txt:"see every enemy for 8 s",w:2,b:"bell",dur:8},
+    {n:"Christmas cracker",ic:"\ud83e\udde8",txt:"your next throw explodes",w:2},
+    {n:"Lump of coal",ic:"\u26ab",txt:"naughty! 20% slower for 10 s",w:1,b:"coal",dur:10}];
+  var SANTA_V=15,SANTA_Y=11,FALL=1.4,GIFT_LIFE=45,PICK_R=1.3;
+  var BUF={gog:0,ski:0,warm:0,bell:0,coal:0},crackerOn=false,crkBalls=[],wasDead=false;
+  var GF={mid:-1,next:0,id:0,runs:[],gifts:[],aw:[]},gClaims=[],gGot={},gView={},sView={},gLastMid=-1,buffT=0;
+  function gclock(){return MS?-MS.rem:0;}
+  function giftBells(){return BUF.bell>0;}
+  // ---- models
+  function santaModel(sh){
+    var g=new T.Group(),M=sh?new T.MeshBasicMaterial({color:0x14110f,transparent:true,opacity:0.22,depthWrite:false}):null;
+    function p(col,sx,sy,sz,x,y,z){return prt(g,rbox,sh?M:col,sx,sy,sz,x,y,z,sh?0:undefined);}
+    p(0xc8102e,0.7,0.35,1.0,0,0.45,0);p(0xc8102e,0.7,0.45,0.18,0,0.85,-0.85);
+    p(0xf2c94c,0.06,0.06,1.25,0.55,0.05,0.1);p(0xf2c94c,0.06,0.06,1.25,-0.55,0.05,0.1);
+    p(0xc8102e,0.36,0.42,0.33,0,1.0,-0.3);p(0xf2c6a0,0.22,0.22,0.22,0,1.55,-0.3);p(0xffffff,0.22,0.18,0.12,0,1.42,-0.1);
+    p(0xc8102e,0.17,0.24,0.17,0,1.85,-0.34);p(0xffffff,0.08,0.08,0.08,0,2.1,-0.36);
+    p(0x8a5a3c,0.36,0.36,0.36,0.3,0.98,-0.72);
+    [2.3,3.7].forEach(function(z,j){[-0.45,0.45].forEach(function(x){
+      p(0x8b5a2b,0.22,0.22,0.55,x,0.6,z);p(0x8b5a2b,0.14,0.15,0.2,x,0.86,z+0.62);
+      p(0xe8d9b5,0.03,0.2,0.03,x-0.08,1.1,z+0.55);p(0xe8d9b5,0.03,0.2,0.03,x+0.08,1.1,z+0.55);
+      if(j===1)p(0xe8452c,0.06,0.06,0.06,x,0.84,z+0.84);});});
+    p(0x14110f,0.02,0.02,1.6,0.45,0.6,1.55);p(0x14110f,0.02,0.02,1.6,-0.45,0.6,1.55);
+    g.scale.setScalar(1.6);
+    if(sh)g.scale.y=0.01;
+    setLayer(g,1);   // shown clearly everywhere, also outside your view cone
+    return g;
+  }
+  function giftModel(){
+    var g=new T.Group();
+    prt(g,rbox,0xd0263a,0.3,0.26,0.3,0,0.27,0);
+    prt(g,rbox,0xf2c94c,0.315,0.27,0.07,0,0.27,0,0);prt(g,rbox,0xf2c94c,0.07,0.27,0.315,0,0.27,0,0);
+    prt(g,rbox,0xf2c94c,0.1,0.07,0.05,-0.08,0.56,0);prt(g,rbox,0xf2c94c,0.1,0.07,0.05,0.08,0.56,0);
+    var r=new T.Mesh(new T.RingGeometry(0.45,0.62,28),new T.MeshBasicMaterial({color:0xffd65a,transparent:true,opacity:0.7,depthWrite:false}));
+    r.rotation.x=-Math.PI/2;r.position.y=0.04;g.add(r);g.userData.ring=r;
+    g.scale.setScalar(1.4);setLayer(g,1);return g;
+  }
+  // ---- sounds
+  function jingle(vol){
+    if(!AC||muted)return;var t0=AC.currentTime;
+    for(var i=0;i<16;i++){var t=t0+i*0.1+Math.random()*0.05,o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.value=2300+Math.random()*1500;
+      g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol*(1-i/20),t+0.004);g.gain.exponentialRampToValueAtTime(0.0001,t+0.2);
+      o.connect(g);g.connect(master);o.start(t);o.stop(t+0.22);}
+  }
+  function giftSound(k){if(!AC||muted)return;if(k===6)tone("sawtooth",220,90,0.45,0.25,600);else{tone("sine",660,990,0.18,0.35);setTimeout(function(){if(AC)tone("sine",990,1320,0.22,0.3);},110);}}
+  // ---- where gifts land: a bell curve around the middle, never inside trees, rocks or houses
+  function gauss(){return (Math.random()+Math.random()+Math.random()+Math.random()-2)/0.577;}
+  function giftSpot(){
+    for(var n=0;n<40;n++){
+      var x=gauss()*MAP*0.3,z=gauss()*MAP*0.3;if(Math.abs(x)>MAP-3||Math.abs(z)>MAP-3)continue;
+      var ok=true;for(var i=0;i<OBS.length&&ok;i++){var o=OBS[i];if(Math.hypot(o.x-x,o.z-z)<o.r+1.1)ok=false;}
+      if(ok)return {x:r2(x),z:r2(z)};
+    }
+    return {x:0,z:0};
+  }
+  function pickKind(){var s=0,i;GIFT.forEach(function(g){s+=g.w;});var r=Math.random()*s;for(i=0;i<GIFT.length;i++){r-=GIFT[i].w;if(r<0)return i;}return 0;}
+  // ---- host: schedule runs, expire gifts, hand them out
+  function giftPublish(){
+    if(!rm)return;
+    rm.presence({gf:{m:GF.mid,r:GF.runs.map(function(q){return [q.i,q.x,q.z,q.dx,q.dz,r2(q.t)];}),
+      g:GF.gifts.map(function(q){return [q.i,q.x,q.z,r2(q.land)];}),a:GF.aw.slice()}}).catch(function(){});
+  }
+  function giftAward(q,who){
+    GF.gifts=GF.gifts.filter(function(x){return x!==q;});
+    GF.aw.push([q.i,who,q.k]);if(GF.aw.length>10)GF.aw.shift();
+    if(who===myPeer)giftGot(q.i,q.k);else if(isBotId(who))botGift(botById(who),q.k);
+    giftPublish();
+  }
+  function giftHost(now,list){
+    var ch=false;
+    if(GF.mid!==MS.id){GF={mid:MS.id,next:now+30,id:GF.id,runs:[],gifts:[],aw:[]};ch=true;}
+    if(MS.ph==="play"&&!RU.nosanta&&now>=GF.next){
+      GF.next=now+55+Math.random()*15;
+      var p=giftSpot(),a=Math.random()*Math.PI*2;GF.id++;
+      GF.runs.push({i:GF.id,x:p.x,z:p.z,dx:r2(Math.sin(a)),dz:r2(Math.cos(a)),t:now+4.5});
+      GF.gifts.push({i:GF.id,x:p.x,z:p.z,k:pickKind(),land:now+4.5+FALL});ch=true;
+    }
+    var nr=GF.runs.filter(function(q){return now<q.t+6;});if(nr.length!==GF.runs.length){GF.runs=nr;ch=true;}
+    var ng=GF.gifts.filter(function(q){return now<q.land+GIFT_LIFE;});if(ng.length!==GF.gifts.length){GF.gifts=ng;ch=true;}
+    if(ch)giftPublish();
+    if(MS.ph!=="play")return;
+    GF.gifts.slice().forEach(function(q){
+      if(now<q.land)return;
+      if(!dead&&Math.hypot(P.x-q.x,P.z-q.z)<PICK_R)return giftAward(q,myPeer);
+      for(var i=0;i<BOTS.length;i++){var b=BOTS[i];if(!b.dead&&Math.hypot(b.x-q.x,b.z-q.z)<PICK_R)return giftAward(q,b.id);}
+      for(var j=0;j<list.length;j++){var pp=list[j];if(pp.sameTab||!pp.presence||!Array.isArray(pp.presence.gc))continue;
+        if(pp.presence.gc.indexOf(q.i)<0)continue;var a=avs[pp.peer];
+        if(a&&!a.dead&&Math.hypot(a.nx-q.x,a.nz-q.z)<PICK_R+2.5)return giftAward(q,pp.peer);}
+    });
+  }
+  function giftNear(x,z,R){var best=null,bd=R,now=gclock();GF.gifts.forEach(function(q){if(now<q.land)return;var d=Math.hypot(q.x-x,q.z-z);if(d<bd){bd=d;best=q;}});return best;}
+  // ---- effects
+  function giftGot(id,k){
+    if(gGot[id])return;gGot[id]=1;var G=GIFT[k];giftSound(k);
+    if(k===0){hp=Math.min(ST.hp,hp+40);showAmmo();}
+    else if(k===5)crackerOn=true;
+    else BUF[G.b]=G.dur;
+    toast(G.ic+" "+G.n+": "+G.txt);
+  }
+  function botGift(b,k){
+    if(!b)return;b.bf=b.bf||{};
+    if(k===0)b.hp=Math.min(b.mh,b.hp+40);else if(k===5)b.bf.crk=1;else b.bf[GIFT[k].b]=GIFT[k].dur;
+  }
+  function bbf(b,k){return b.bf&&b.bf[k]>0;}
+  function botBuffs(b,dt){if(!b.bf)return;for(var k in b.bf)if(k!=="crk"&&b.bf[k]>0)b.bf[k]-=dt;}
+  function crackerHook(b){if(!crackerOn||!inGame||!b)return;crackerOn=false;crkBalls.push(b);}
+  function crackerFx(x,z){
+    bang();for(var i=0;i<26;i++){var an=Math.random()*6.283,sp=2+Math.random()*4,cols=[0xd0263a,0xf2c94c,0x2e9e5b,0xffffff];
+      puff(x,0.4,z,Math.cos(an)*sp,3+Math.random()*4,Math.sin(an)*sp,0.06+Math.random()*0.05,0.6+Math.random()*0.4,10,cols[i%4]);}
+    if(typeof shock==="function")shock(x,z,3);
+  }
+  function crackerBoom(x,z){
+    crackerFx(x,z);netShot({k:"x",ox:r2(x),oz:r2(z)});
+    if(!inGame||!rm)return;
+    for(var k in avs){var a=avs[k];if(a.dead)continue;if(Math.hypot(a.x-x,a.z-z)<=3.4&&los(x,z,a.x,a.z))netHit(k,40);}
+  }
+  // ---- every frame: shared view of runs and gifts, local buffs, HUD
+  function giftFrame(dt){
+    if(!inGame||!MS){if(gLastMid!==-2){giftClear();gLastMid=-2;}return;}
+    var now=gclock(),list=rm?rm.peers():[],data=null;
+    if(isHost||!rm){giftHost(now,list);data={m:GF.mid,r:GF.runs.map(function(q){return [q.i,q.x,q.z,q.dx,q.dz,q.t];}),g:GF.gifts.map(function(q){return [q.i,q.x,q.z,q.land];}),a:GF.aw};}
+    else{var hp2=typeof hostPeer==="function"?hostPeer():null;data=hp2&&hp2.presence&&hp2.presence.gf;}
+    if(MS.id!==gLastMid){giftClear();gLastMid=MS.id;}
+    // buffs wear off; dying clears them
+    if(dead&&!wasDead){for(var bk in BUF)BUF[bk]=0;crackerOn=false;}wasDead=dead;
+    for(bk in BUF)if(BUF[bk]>0)BUF[bk]=Math.max(0,BUF[bk]-dt);
+    if(typeof MAPDEF!=="undefined"&&MAPDEF[curMap])VIS_RANGE=MAPDEF[curMap].vis*(BUF.gog>0?1.15:1);
+    // the cracker goes off where the ball ended
+    crkBalls=crkBalls.filter(function(b){if(balls.indexOf(b)>=0){b.lx=b.m.position.x;b.lz=b.m.position.z;return true;}crackerBoom(b.lx!==undefined?b.lx:b.tx,b.lz!==undefined?b.lz:b.tz);return false;});
+    if(data&&typeof data==="object"&&data.m===MS.id){
+      var seenR={},seenG={};
+      (Array.isArray(data.r)?data.r:[]).forEach(function(q){
+        if(!Array.isArray(q))return;var id=q[0],e=now-q[5];if(e<-5||e>6)return;seenR[id]=1;
+        var s=sView[id];if(!s){s=sView[id]={m:santaModel(false),sh:santaModel(true),j:false};scene.add(s.m);scene.add(s.sh);}
+        var dx=q[3],dz=q[4],x=q[1]+dx*e*SANTA_V,z=q[2]+dz*e*SANTA_V,yaw=Math.atan2(dx,dz);
+        s.m.position.set(x,SANTA_Y+Math.sin(time*3)*0.3,z);s.m.rotation.y=yaw;s.sh.position.set(x,0.06,z);s.sh.rotation.y=yaw;
+        if(!s.j&&e>-3.5){s.j=true;jingle(0.16);}
+      });
+      (Array.isArray(data.g)?data.g:[]).forEach(function(q){
+        if(!Array.isArray(q))return;var id=q[0],land=q[3],drop=land-FALL;if(now<drop)return;seenG[id]=1;
+        var v=gView[id];if(!v){v=gView[id]={m:giftModel(),x:q[1],z:q[2],landed:false};scene.add(v.m);}
+        var f=Math.min(1,(now-drop)/FALL);
+        v.m.position.set(q[1],(SANTA_Y-0.5)*(1-f*f),q[2]);v.m.rotation.y+=dt*(f<1?3:0.8);
+        if(f>=1&&!v.landed){v.landed=true;plop(0.8,0.7);for(var i=0;i<10;i++){var an=Math.random()*6.283;puff(q[1],0.1,q[2],Math.cos(an)*2,1.5+Math.random()*2,Math.sin(an)*2,0.08,0.5,9);}}
+        var left=land+GIFT_LIFE-now;v.m.visible=left>10||Math.sin(time*(left<4?18:9))>-0.2;
+        v.m.userData.ring.visible=f>=1;v.m.userData.ring.material.opacity=0.45+0.3*Math.sin(time*4);
+        // a guest who reaches it asks the host for it
+        if(!isHost&&rm&&f>=1&&!dead&&Math.hypot(P.x-q[1],P.z-q[2])<PICK_R&&gClaims.indexOf(id)<0){gClaims.push(id);if(gClaims.length>6)gClaims.shift();rm.presence({gc:gClaims.slice()}).catch(function(){});}
+      });
+      for(var k in sView)if(!seenR[k]){scene.remove(sView[k].m);scene.remove(sView[k].sh);delete sView[k];}
+      for(k in gView)if(!seenG[k]){var o=gView[k];if(o.landed)for(var n=0;n<8;n++){var a2=Math.random()*6.283;puff(o.x,0.5,o.z,Math.cos(a2)*1.5,2+Math.random()*2,Math.sin(a2)*1.5,0.06,0.45,6,0xffd65a);}scene.remove(o.m);delete gView[k];}
+      if(!isHost&&Array.isArray(data.a))data.a.forEach(function(w){if(Array.isArray(w)&&w[1]===myPeer)giftGot(w[0],w[2]|0);});
+    }
+    // small icons with seconds left, next to health
+    buffT-=dt;if(buffT<=0){buffT=0.25;var el=document.getElementById("buffs");if(el){var t=[];
+      GIFT.forEach(function(G){if(G.b&&BUF[G.b]>0)t.push(G.ic+" "+Math.ceil(BUF[G.b]));});if(crackerOn)t.push(GIFT[5].ic+" ready");el.textContent=t.join("  ");}}
+  }
+  function giftClear(){
+    for(var k in sView){scene.remove(sView[k].m);scene.remove(sView[k].sh);}for(k in gView)scene.remove(gView[k].m);
+    sView={};gView={};gClaims=[];gGot={};crkBalls=[];crackerOn=false;for(k in BUF)BUF[k]=0;
+    if(typeof MAPDEF!=="undefined"&&MAPDEF[curMap])VIS_RANGE=MAPDEF[curMap].vis;
+  }
+
+  function matchFrames(dt){blocksFrame(dt);tugVisual(dt);mhudFrame(dt);ovlFrame(dt);selfRingFrame();giftFrame(dt);}
   var selfRing=new T.Mesh(new T.RingGeometry(0.6,0.8,28),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.85,depthWrite:false}));
   selfRing.rotation.x=-Math.PI/2;selfRing.visible=false;scene.add(selfRing);
   function selfRingFrame(){var t=inGame?myTeam():-1;selfRing.visible=t>=0&&!dead;if(t>=0){selfRing.material.color.setHex(TEAMS[t][2]);selfRing.position.set(P.x,0.05,P.z);}}
