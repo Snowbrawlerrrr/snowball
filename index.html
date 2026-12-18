@@ -562,7 +562,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function render(){
     mp.textContent="";mp.classList.remove("wide");plEl=null;msgEl=null;ruEl=null;cfgEl=null;custEl.classList.add("off");
     if(mode==="title"){
-      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-m (loadouts)",mp);
+      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-n (loadouts)",mp);
       btn("Create game",createGame,1);btn("Join game",function(){go("join");});btn("Customise character",function(){go("custom");});
     }else if(mode==="join"){
       h("h1","","Join a game",mp);h("p","sub","Enter the 4 digit lobby code.",mp);
@@ -1195,7 +1195,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   var EQS=[{n:"None",slow:0,form:0,note:""},
     {n:"Snow shovel",slow:0.25,form:0.9,note:"Flings a big snow block far but slow. 50 damage on a direct hit, 34 in the big splash."},
     {n:"Leaf blower",slow:0.3,form:0,note:"Hold to blow a 20 degree cone up to 7 m: gusts roll out at medium speed, 17 damage every 0.2 s at any distance. Overheats after 2 s and restarts over 3 s."},
-    {n:"Potato cannon",slow:0.35,form:1.5,note:"Hold to fill with gas for 0.5 s, it fires the moment it is full. Let go early and the charge starts over. 90 damage, flies 20 m."},
+    {n:"Potato cannon",slow:0.3,form:1.5,note:"Hold to fill with gas for 0.5 s, it fires the moment it is full. Let go early and the charge starts over. 90 damage, flies 20 m."},
     {n:"Snow blower",slow:0.45,form:0,note:"Push it around. Sprays a 15 degree cone up to 10.5 m while moving, 13 damage every 0.2 s at any range. The chute follows the mouse."},
     {n:"Ice box",slow:0.1,form:0,note:"A beach cool box slung over your shoulder: room for one more spare snowball. You keep throwing snowballs as normal."}];
   function eqLine(i){var e=EQS[i];if(!i)return "No equipment, you start with snowballs.";
