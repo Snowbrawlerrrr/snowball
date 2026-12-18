@@ -83,6 +83,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
 .vgrid{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
 .vbtn{font:inherit;font-weight:600;padding:9px 12px;border-radius:12px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;margin-top:6px}.vbtn.sel{background:var(--ink);color:var(--pill)}
 .rtab{width:100%;border-collapse:collapse;margin:6px 0}.rtab td{padding:3px 6px;border-bottom:1px solid #8884}.rtab td:last-child{text-align:right;font-weight:700}
+#mp.wide{width:min(760px,100%)}.lcols{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;align-items:start}.lbar{position:sticky;bottom:-22px;background:var(--pill);padding:10px 0 2px;display:flex;gap:10px;margin-top:6px}.lbar button{flex:1;margin:0}@media (max-width:700px){.lcols{grid-template-columns:1fr}#mp.wide{width:100%}}
 </style>
 </head>
 <body class="menu">
@@ -558,7 +559,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function pickMod(i){look.mods[look.eq]=i;save();render();}
   function icon(k,i){return "";}
   function render(){
-    mp.textContent="";plEl=null;msgEl=null;ruEl=null;cfgEl=null;custEl.classList.add("off");
+    mp.textContent="";mp.classList.remove("wide");plEl=null;msgEl=null;ruEl=null;cfgEl=null;custEl.classList.add("off");
     if(mode==="title"){
       h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);
       btn("Create game",createGame,1);btn("Join game",function(){go("join");});btn("Customise character",function(){go("custom");});
@@ -578,12 +579,15 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
       }
       h("h1","","Lobby code",mp);h("div","codebox",code,mp);
       h("p","sub",isHost?"Friends join with this code. Start when everyone is in.":"Waiting for the host to start.",mp);
+      mp.classList.add("wide");
       plEl=h("ul","list",undefined,mp);
-      h("p","h2","Match settings"+(isHost?"":" (set by the host)"),mp);cfgEl=h("div","rules",undefined,mp);drawCfg();
-      h("p","h2","Test rules"+(isHost?"":" (set by the host)"),mp);ruEl=h("div","rules",undefined,mp);drawRules();
+      var lc=h("div","lcols",undefined,mp),lc1=h("div","",undefined,lc),lc2=h("div","",undefined,lc);
+      h("p","h2","Match settings"+(isHost?"":" (set by the host)"),lc1);cfgEl=h("div","rules",undefined,lc1);drawCfg();
+      h("p","h2","Test rules"+(isHost?"":" (set by the host)"),lc2);ruEl=h("div","rules",undefined,lc2);drawRules();
       peersChanged(rm.peers());
-      if(isHost)btn("Start game",hostStart,1);
-      btn("Leave lobby",function(){leaveLobby();go("title");});
+      var lbar=h("div","lbar",undefined,mp);
+      if(isHost)lbar.appendChild(btn("Start game",hostStart,1));
+      lbar.appendChild(btn("Leave lobby",function(){leaveLobby();go("title");}));
     }else if(mode==="custom"){
       custEl.classList.remove("off");custEl.textContent="";
       var POS={head:["left",4],clothes:["left",36],shoes:["left",68],gloves:["right",0],sb0:["right",26],sb1:["right",52],eq:["right",78]};
