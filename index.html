@@ -562,7 +562,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function render(){
     mp.textContent="";mp.classList.remove("wide");plEl=null;msgEl=null;ruEl=null;cfgEl=null;custEl.classList.add("off");
     if(mode==="title"){
-      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-q",mp);
+      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-r",mp);
       btn("Create game",createGame,1);btn("Join game",function(){go("join");});btn("Customise character",function(){go("custom");});
     }else if(mode==="join"){
       h("h1","","Join a game",mp);h("p","sub","Enter the 4 digit lobby code.",mp);
@@ -2604,6 +2604,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     a.name=typeof pr.name==="string"&&pr.name.trim()?pr.name.trim().slice(0,14):"Player";a.tagN.textContent=a.name;
     var lk2=(Array.isArray(pr.look)?pr.look.join(","):"")+"|"+teamOf(p.peer);if(lk2!==a.lkKey){a.lkKey=lk2;avReskin(a,Array.isArray(pr.look)?pr.look:[],p.peer);}
     a.nx=n2(g.x,a.x,-MAP,MAP);a.nz=n2(g.z,a.z,-MAP,MAP);a.nvx=n2(g.vx,0,-12,12);a.nvz=n2(g.vz,0,-12,12);
+    if(pr.g!==a.lastG){a.lastG=pr.g;snapPush(a,performance.now(),g.ts);}
     a.nhi=n2(g.hi,0,-7,7);a.nto=n2(g.to,0,-7,7);a.cy=n2(g.cy,0,-14,14);a.rt=now;
     a.neq=Math.round(n2(g.eq,0,0,5));a.pk=Math.round(n2(g.pk,-1,-1,SNOW.length-1));a.pp=n2(g.pp,0,0,1);a.nhd=Math.round(n2(g.hd,-1,-1,SNOW.length-1));a.bl=!!g.bl;a.sp=!!g.sp;a.k=Math.round(n2(g.k,0,0,9999));
     a.mh=n2(g.mh,100,50,200);var nhp=n2(g.hp,100,0,200);a.hp=nhp;a.tagB.style.width=Math.min(100,nhp/a.mh*100)+"%";a.tr=!!g.tr;a.kb=!!g.kb;
@@ -2630,8 +2631,8 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   }
   var ARMS={5:null,1:[[-1,0,0.5],[-1,0,-0.5]],2:[[-0.3,0,0.15],[-0.9,0,-0.02]],3:[[-1,0,0.5],[-1,0,-0.5]],4:[[-1.05,0,0.25],[-1.05,0,-0.25]]};
   function avFrame(a,dt){
-    var c=a.c,age=Math.min(0.25,(performance.now()-a.rt)/1000),k=1-Math.exp(-14*dt);
-    a.x+=(a.nx+a.nvx*age-a.x)*k;a.z+=(a.nz+a.nvz*age-a.z)*k;a.hi=turn(a.hi,a.nhi,k);a.to=turn(a.to,a.nto,k);
+    var c=a.c,k=1-Math.exp(-14*dt),tp=snapAt(a,performance.now()),k2=1-Math.exp(-30*dt);
+    a.x+=(tp[0]-a.x)*k2;a.z+=(tp[1]-a.z)*k2;a.hi=turn(a.hi,a.nhi,k);a.to=turn(a.to,a.nto,k);
     var sp=Math.hypot(a.nvx,a.nvz),amp=Math.min(1,sp/3),dot=a.nvx*Math.sin(a.hi)+a.nvz*Math.cos(a.hi),ph0=a.ph;
     a.ph+=sp*2.1*dt*(dot>=0?1:-1);
     var k0=Math.floor((ph0-Math.PI/2)/Math.PI),k1=Math.floor((a.ph-Math.PI/2)/Math.PI);
@@ -2699,7 +2700,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     if(dead){respawnT-=dt;bigEl.textContent="Splatted by "+nameOf(killer)+"! Back in "+Math.max(0,respawnT).toFixed(1)+" s";bigEl.classList.remove("off");if(respawnT<=0)respawn();}
     scoreT-=dt;if(scoreT<=0){scoreT=0.5;var parts=[];scoreRows().forEach(function(r){parts.push((r.tm>=0?"["+TEAMS[r.tm][0][0]+"] ":"")+(r.id===myPeer?"You":r.name)+"  "+r.k);});
       var pg=rm.ping?rm.ping():-1;
-      codeEl.textContent="Lobby "+code+"  ·  "+Math.round(fpsS)+" fps"+(pg>=0?"  ·  ping "+Math.round(pg)+" ms":"")+(ruBits()?"  ·  test rules":"")+"\n"+parts.join("\n");}
+      codeEl.textContent="Lobby "+code+"  ·  "+Math.round(fpsS)+" fps"+(pg>=0?"  ·  ping "+Math.round(pg)+" ms"+(rm.relayed&&rm.relayed()?" (relay)":""):"")+(ruBits()?"  ·  test rules":"")+"\n"+parts.join("\n");}
     netT-=dt;if(netT>0)return;netT=1/15;
     var cyv=eqM&&eqCarry()===4?P.hips+eqM.userData.chute.rotation.y:0;
     // fast (every tick, compact): position, pose, hands, recent throws and hits
@@ -3274,7 +3275,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function encG(o){
     var f=(o.dead?1:0)|(o.tr?2:0)|(o.kb?4:0)|(o.bl?8:0)|(o.sp?16:0);
     var a=[o.x,o.z,r1(o.vx),r1(o.vz),o.hi,o.to,o.hp,f,o.eq,o.hd,o.pk,r1(o.pp),o.cy];
-    if(o.s.length||o.h.length){a.push(o.s);a.push(o.h);}
+    a.push(o.s.length?o.s:0,o.h.length?o.h:0,Math.round(performance.now())%1e7);   // last: when it was sent (sender's clock)
     return a;
   }
   function gOf(pr){
@@ -3282,7 +3283,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     var c=gCache.get(pr);if(c)return c;
     var f=a[7]|0,sc=Array.isArray(pr.sc)?pr.sc:[];
     c={x:a[0],z:a[1],vx:a[2],vz:a[3],hi:a[4],to:a[5],hp:a[6],dead:f&1,tr:f&2?1:0,kb:f&4?1:0,bl:f&8?1:0,sp:f&16?1:0,eq:a[8],hd:a[9],pk:a[10],pp:a[11],cy:a[12],
-      s:Array.isArray(a[13])?a[13]:[],h:Array.isArray(a[14])?a[14]:[],ds:sc[0],by:sc[1],k:sc[2],mh:sc[3],dq:Array.isArray(pr.dq)?pr.dq:null,bw:Array.isArray(pr.bw)?pr.bw:[]};
+      s:Array.isArray(a[13])?a[13]:[],h:Array.isArray(a[14])?a[14]:[],ts:typeof a[15]==="number"?a[15]:-1,ds:sc[0],by:sc[1],k:sc[2],mh:sc[3],dq:Array.isArray(pr.dq)?pr.dq:null,bw:Array.isArray(pr.bw)?pr.bw:[]};
     if(Object.isFrozen(pr))gCache.set(pr,c);
     return c;
   }
@@ -3611,7 +3612,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   // ======== stay on the newest version ========
   // A tab left open for days keeps an old copy of the game, and old and new copies can't find each other's lobbies.
   // Outside a match the game checks for a newer version every minute and shows a reload banner.
-  var BUILD_ID="18-12-q",updEl=null,updNew=false;
+  var BUILD_ID="18-12-r",updEl=null,updNew=false;
   function updCheck(cb){
     if(location.protocol!=="https:"){if(cb)cb(false);return;}
     fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
@@ -3623,6 +3624,31 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     }).catch(function(){if(cb)cb(false);});
   }
   setTimeout(updCheck,3000);setInterval(function(){if(!inGame)updCheck();},60000);
+
+  // ======== snapshot buffer for other players ========
+  // Each update carries the sender's clock. Positions are placed on that timeline (shifted to ours by the quickest
+  // delivery seen so far), so uneven delivery over WiFi or the relay no longer shows as speeding up and freezing.
+  // Playback runs a little behind, just enough to cover how late updates usually arrive.
+  function snapPush(a,now,ts){
+    var B=a.buf||(a.buf=[]),L=B[B.length-1];
+    if(typeof ts!=="number"||ts<0)ts=now;
+    if(L&&ts<L.s-5000)B.length=0,L=null;   // their clock wrapped or they reloaded
+    if(L&&ts<=L.s)return;                    // old or repeated update
+    var d=now-ts;
+    if(a.off===undefined||!L)a.off=d;else a.off=Math.min(a.off+0.05,d);   // creeps up slowly so a changed route is picked up
+    var late=d-a.off;a.lt=Math.max(late,(a.lt||0)*0.995);
+    if(L&&Math.hypot(a.nx-L.x,a.nz-L.z)>6){B.length=0;a.x=a.nx;a.z=a.nz;}   // respawn: no sliding across the map
+    B.push({s:ts,t:ts+a.off,x:a.nx,z:a.nz,vx:a.nvx,vz:a.nvz});if(B.length>60)B.shift();
+  }
+  function snapAt(a,now){
+    var B=a.buf;if(!B||!B.length)return [a.nx,a.nz];
+    var dly=Math.min(450,Math.max(60,(a.lt||0)+45)),t=now-dly,i;
+    while(B.length>2&&B[1].t<t-500)B.shift();
+    if(t<=B[0].t)return [B[0].x,B[0].z];
+    for(i=0;i<B.length-1;i++)if(t<B[i+1].t){var A=B[i],C=B[i+1],f=(t-A.t)/Math.max(1,C.t-A.t);return [A.x+(C.x-A.x)*f,A.z+(C.z-A.z)*f];}
+    var L=B[B.length-1],e=Math.min(0.4,(t-L.t)/1000);   // ran out of updates: keep going a little, then stop
+    return [L.x+L.vx*e,L.z+L.vz*e];
+  }
 
   function matchFrames(dt){blocksFrame(dt);tugVisual(dt);mhudFrame(dt);ovlFrame(dt);selfRingFrame();giftFrame(dt);}
   var selfRing=new T.Mesh(new T.RingGeometry(0.6,0.8,28),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.85,depthWrite:false}));
