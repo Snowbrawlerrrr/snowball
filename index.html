@@ -562,7 +562,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function render(){
     mp.textContent="";mp.classList.remove("wide");plEl=null;msgEl=null;ruEl=null;cfgEl=null;custEl.classList.add("off");
     if(mode==="title"){
-      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-n (loadouts)",mp);
+      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-o",mp);
       btn("Create game",createGame,1);btn("Join game",function(){go("join");});btn("Customise character",function(){go("custom");});
     }else if(mode==="join"){
       h("h1","","Join a game",mp);h("p","sub","Enter the 4 digit lobby code.",mp);
@@ -768,7 +768,8 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
         connected:function(){return isHub?!!peer&&!peer.destroyed&&!peer.disconnected:!!hubConn&&hubConn.open;},
         leave:function(){left=true;clearTimeout(flushT);clearTimeout(rbT);clearInterval(pingI);hs=[];kill();return Promise.resolve();}};
       try{
-        var O=window.SB_PEER_OPTS||{};
+        var O=window.SB_PEER_OPTS||{config:{iceServers:[{urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]},{urls:"stun:stun.cloudflare.com:3478"},
+          {urls:["turn:eu-0.turn.peerjs.com:3478","turn:us-0.turn.peerjs.com:3478"],username:"peerjs",credential:"peerjsp"}]}};
         if(isHub){
           peer=new Peer(hubId,O);
           peer.on("open",function(id){me=id;rebuild();fin(api);});
@@ -797,9 +798,12 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
         }else{
           peer=new Peer(O);
           peer.on("open",function(id){
-            me=id;
+            me=id;clearTimeout(to);
+            // the matchmaking service answered; now the direct link to the host has 12 s
+            var conT=setTimeout(function(){fail("Found lobby "+code+", but couldn\u2019t connect to the host\u2019s device. Both reload the page, check you\u2019re on the same WiFi (not a guest network or VPN), or let someone else host.");},12000);
             var c=peer.connect(hubId,{serialization:"raw",reliable:false});hubConn=c;
             c.on("open",function(){
+              clearTimeout(conT);
               // send everything we have so far (name, look...) as one delta
               if(Object.keys(pres).length){for(var k in pres)if(!FAST[k])dirtyS[k]=1;fastDirty=true;flush();}
               verT=setTimeout(function(){fail("Connected to the host, but their game is a different version. Both of you: reload the page (Ctrl+F5), then try again.");},7000);
@@ -893,7 +897,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     if(c.length!==4){setMsg("Enter all 4 digits.");return;}
     setMsg("Looking for lobby "+c+"\u2026");
     var r=await joinRoom(c,false);
-    if(r==="none"){setMsg("No lobby found with code "+c+". Check the code and that the host has created the game.");return;}
+    if(r==="none"){updCheck(function(n){if(n)setMsg("Your copy of the game is out of date. Tap the yellow banner to reload, then join again.");});setMsg("No lobby found with code "+c+". Check the code and that the host has created the game.");return;}
     if(!r){setMsg(window.sbWhy||"Online lobbies aren\u2019t available in this view.");return;}
     r.presence(me(false));
     for(var i=0;i<14;i++){
@@ -3522,6 +3526,22 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
     [0,1,2].forEach(function(i){var b=h("button","ldb"+(LDS.a===i?" sel":""),String(i+1),row);b.setAttribute("aria-label","Loadout "+(i+1));
       b.addEventListener("click",function(){ldsUse(i);after();});});
   }
+
+  // ======== stay on the newest version ========
+  // A tab left open for days keeps an old copy of the game, and old and new copies can't find each other's lobbies.
+  // Outside a match the game checks for a newer version every minute and shows a reload banner.
+  var BUILD_ID="18-12-o",updEl=null,updNew=false;
+  function updCheck(cb){
+    if(location.protocol!=="https:"){if(cb)cb(false);return;}
+    fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
+      var m=t.match(/var BUILD_ID="([^"]+)"/);updNew=!!(m&&m[1]!==BUILD_ID);
+      if(updNew&&!updEl){updEl=document.createElement("button");updEl.id="upd";updEl.textContent="A new version of the game is out. Tap to reload";
+        updEl.style.cssText="position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:50;padding:10px 16px;border-radius:12px;border:3px solid #14110f;background:#ffd65a;color:#14110f;font:16px 'Lilita One',ui-rounded,system-ui,sans-serif;cursor:pointer";
+        updEl.addEventListener("click",function(){location.replace(location.pathname+"?v="+Date.now());});document.body.appendChild(updEl);}
+      if(cb)cb(updNew);
+    }).catch(function(){if(cb)cb(false);});
+  }
+  setTimeout(updCheck,3000);setInterval(function(){if(!inGame)updCheck();},60000);
 
   function matchFrames(dt){blocksFrame(dt);tugVisual(dt);mhudFrame(dt);ovlFrame(dt);selfRingFrame();giftFrame(dt);}
   var selfRing=new T.Mesh(new T.RingGeometry(0.6,0.8,28),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.85,depthWrite:false}));
