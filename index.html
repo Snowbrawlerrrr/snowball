@@ -562,7 +562,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   function render(){
     mp.textContent="";mp.classList.remove("wide");plEl=null;msgEl=null;ruEl=null;cfgEl=null;custEl.classList.add("off");
     if(mode==="title"){
-      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-p",mp);
+      h("h1","","Snowball Brawl",mp);h("p","sub","Pack snowballs, aim, and throw.",mp);h("p","sub","Build 18-12-q",mp);
       btn("Create game",createGame,1);btn("Join game",function(){go("join");});btn("Customise character",function(){go("custom");});
     }else if(mode==="join"){
       h("h1","","Join a game",mp);h("p","sub","Enter the 4 digit lobby code.",mp);
@@ -655,7 +655,8 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   //    and when a connection is backed up a tick is skipped instead of queued (no growing delay)
   // ---- relay fallback: a tiny MQTT-over-WebSocket client for free public brokers. Used when the browsers can't link
   // directly (no working TURN relay any more). Only QoS 0 publish/subscribe, which is all the game needs.
-  var RELAYS=window.SB_RELAYS||["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"];
+  // HiveMQ first: about 40 ms away and lossless in tests; EMQX only as a backup (slower, drops messages over ~10 per second)
+  var RELAYS=window.SB_RELAYS||["wss://broker.hivemq.com:8884/mqtt","wss://broker.emqx.io:8084/mqtt"];
   function mqConnect(url,onMsg,onUp,onDown){
     var ws,enc=new TextEncoder(),dec=new TextDecoder(),buf=new Uint8Array(0),up=false,pingI=null,subs=[],pid=1,dead=false;
     function str(x){var b=enc.encode(x);var a=new Uint8Array(b.length+2);a[0]=b.length>>8;a[1]=b.length&255;a.set(b,2);return a;}
@@ -865,7 +866,13 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
               verT=setTimeout(function(){fail("Connected to the host, but their game is a different version. Both of you: reload the page (Ctrl+F5), then try again.");},7000);
             }
             var c=peer.connect(hubId,{serialization:"raw",reliable:false});
-            c.on("open",function(){if(linked){try{c.close();}catch(e){}return;}linkUp(c);});
+            c.on("open",function(){
+              if(!linked)return linkUp(c);
+              // the direct link came up after we went through the relay: switch over, it's much faster
+              if(hubConn&&hubConn.relay){var old=hubConn;hubConn=c;if(old.bye)old.bye();setTimeout(function(){mqs.forEach(function(x){x.close();});mqs=[];},500);
+                for(var k in pres)if(!FAST[k])dirtyS[k]=1;fastDirty=true;flush();}
+              else try{c.close();}catch(e){}
+            });
             c.on("data",function(d){if(hubConn===c)onHubMsg(d);});
             c.on("close",function(){if(hubConn===c&&settled&&!left){others={};rebuild();}});
             c.on("error",function(){});
@@ -878,12 +885,12 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
                   q2.sub(rtopic+"c/"+me);
                   rc=relayConn(me,function(x){q2.pub(rtopic+"h",JSON.stringify({f:me,d:x}));},function(){return q2.buffered();});
                   rc.bye=function(){q2.pub(rtopic+"h",JSON.stringify({f:me,b:1}));};
-                  setTimeout(function(){q2.pub(rtopic+"h",JSON.stringify({f:me,h:1}));linkUp(rc);try{c.close();}catch(e){}
+                  setTimeout(function(){q2.pub(rtopic+"h",JSON.stringify({f:me,h:1}));linkUp(rc);
                     mqs.filter(function(x){return x!==q2;}).forEach(function(x){x.close();});},400);   // give the subscription a moment
                 },function(q2){if(rc&&hubConn===rc&&settled&&!left){others={};rebuild();}});
                 mqs.push(q);
               }
-              RELAYS.forEach(tryRelay);
+              RELAYS.forEach(function(u,i){setTimeout(function(){if(!linked)tryRelay(u);},i*3000);});
             },window.SB_RELAY_AFTER||4000);
           });
           peer.on("error",function(e){
@@ -3604,7 +3611,7 @@ select.sel{flex:1;min-width:0;font:inherit;padding:6px;border-radius:8px;border:
   // ======== stay on the newest version ========
   // A tab left open for days keeps an old copy of the game, and old and new copies can't find each other's lobbies.
   // Outside a match the game checks for a newer version every minute and shows a reload banner.
-  var BUILD_ID="18-12-p",updEl=null,updNew=false;
+  var BUILD_ID="18-12-q",updEl=null,updNew=false;
   function updCheck(cb){
     if(location.protocol!=="https:"){if(cb)cb(false);return;}
     fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
